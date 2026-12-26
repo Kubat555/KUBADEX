@@ -1,6 +1,7 @@
 // pokemon/<slug>.json: everything about one Pokémon or one of its forms, with the values of every generation and game.
 import { isDeepStrictEqual } from 'node:util'
 import { ENGLISH, englishTexts, loadCsv } from './csv.mjs'
+import { loadEvolutions } from './evolution.mjs'
 import { BuildError, log, warn } from './lib/log.mjs'
 import { loadManual, loadRu } from './lib/manual.mjs'
 
@@ -17,8 +18,7 @@ const FIRST_EV_GEN = 3
 const PAL_PARK_GEN = 4
 
 /**
- * `pokemonBySlug`: slug → content of pokemon/<slug>.json, for all Pokémon of PokéAPI, forms included. The evolutions are
- * not in it yet.
+ * `pokemonBySlug`: slug → content of pokemon/<slug>.json, for all Pokémon of PokéAPI, forms included.
  *
  * `types` are indexes of meta.types. A form has the values of its species where PokéAPI and Bulbapedia keep them only
  * for the species: catch rate, breeding, growth, friendship. `learn` and `encounters` have only its own rows, so they are
@@ -28,13 +28,14 @@ export async function buildPokemon({ meta, learnersByVg, encountersByPokemon }) 
   const { rows: allPokemon } = await loadCsv('pokemon')
   const defaultOf = new Map(allPokemon.filter((row) => row.is_default).map((row) => [row.species_id, row]))
 
-  const { ownFormOf, formsOf } = await loadForms(allPokemon)
+  const { ownFormOf, formsOf, formSlugs } = await loadForms(allPokemon)
   const typesOf = await loadTypes(meta)
   const statsOf = await loadStats(meta)
   const { abilitiesOf, inherited } = await loadAbilities()
   const speciesValuesOf = await loadSpeciesValues()
   const { yieldsOf, unknown } = await loadYields(meta)
   const textsOf = await loadTexts()
+  const evolutionOf = await loadEvolutions({ meta, formSlugs })
   const learnsets = learnsetsByPokemon(learnersByVg)
 
   const pokemonBySlug = new Map()
@@ -57,6 +58,7 @@ export async function buildPokemon({ meta, learnersByVg, encountersByPokemon }) 
       ...speciesValuesOf(pokemon),
       ...yieldsOf(pokemon),
       ...textsOf(pokemon),
+      evolution: evolutionOf.get(species),
       forms: formsOf.get(species),
       learn: learnsets.get(id) ?? {},
       encounters: encountersByPokemon.get(id) ?? {},
@@ -74,6 +76,8 @@ export async function buildPokemon({ meta, learnersByVg, encountersByPokemon }) 
  * slug of the species, `gen` the generation where the form appeared.
  *
  * `formsOf`: species id → `forms` of the file, the default form first. `cosmetic` forms are not Pokémon of their own.
+ *
+ * `formSlugs`: form id → slug in `forms`.
  */
 async function loadForms(allPokemon) {
   const species = (await loadCsv('pokemon_species')).byId
@@ -115,7 +119,8 @@ async function loadForms(allPokemon) {
       })),
     )
   }
-  return { ownFormOf, formsOf }
+  const formSlugs = new Map(allForms.map(({ form, slug }) => [form.id, slug]))
+  return { ownFormOf, formsOf, formSlugs }
 }
 
 /**
