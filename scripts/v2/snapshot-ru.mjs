@@ -6,7 +6,7 @@
 // It writes nothing unless every check passes. The GO files stay in the cache: only single names are published.
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { loadCsv } from './csv.mjs'
+import { englishTexts, loadCsv } from './csv.mjs'
 import { loadWikitext } from './lib/bulbapedia.mjs'
 import { exists, writeFileAtomic } from './lib/cache.mjs'
 import { sha256 } from './lib/hash.mjs'
@@ -44,8 +44,6 @@ const OTHER_EN_GENUS = { 999: 'Coin Hunter Pokémon' }
 
 // The only Russian texts where a Latin letter is right.
 const LATIN_TEXTS = ['Поригон-Z', 'Атака X', 'Защита X']
-
-const ENGLISH = 9
 
 const problems = []
 
@@ -218,13 +216,6 @@ async function readHints(table, namesTable, keys, go) {
 }
 
 // --- helpers ---
-
-/** English texts of a `*_names` table of PokéAPI: Map id → text. The id is the first column. */
-async function englishTexts(table, column = 'name') {
-  const rows = (await loadCsv(table)).rows.filter((row) => row.local_language_id === ENGLISH)
-  const [idColumn] = Object.keys(rows[0])
-  return new Map(rows.map((row) => [row[idColumn], row[column]]))
-}
 
 /** A Russian text is there and has nothing but Cyrillic, digits and some signs: no Latin letters, no line breaks. */
 function checkTexts(file, entries) {

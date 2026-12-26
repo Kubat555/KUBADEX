@@ -7,15 +7,16 @@
 // Only the `sources` phase uses the network. The others work from its cache and check it first.
 import { parseArgs } from 'node:util'
 import { loadCsv } from './csv.mjs'
+import { buildMeta } from './games.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
-import { recoverTree } from './lib/write.mjs'
+import { recoverTree, writeTree } from './lib/write.mjs'
 import { PINS, countSourceFiles, ensure } from './sources.mjs'
 
 // In build order: phase → async (sources) => void, where `sources` is the result of ensure(). null: not written yet.
 const PHASES = {
   sources: reportSources,
-  data: null,
+  data: buildData,
   media: null,
   check: null,
 }
@@ -59,6 +60,12 @@ async function reportSources({ showdown, built }) {
   }
   log(`  showdown @ ${PINS.showdown}: learnsets ${Object.keys(showdown.learnsets).length} keys, formats-data ${Object.keys(showdown.formatsData).length} keys`)
   log('  ffmpeg: found, with libmp3lame')
+}
+
+/** Builds every part of public/data/v2, then replaces the tree. */
+async function buildData(sources) {
+  const { meta, dexFiles } = await buildMeta(sources)
+  await writeTree(OUT_DATA, new Map([['meta.json', meta], ...dexFiles]))
 }
 
 main().catch((err) => {

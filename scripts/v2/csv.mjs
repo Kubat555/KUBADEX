@@ -5,6 +5,8 @@ import { parse } from 'csv-parse/sync'
 import { BuildError } from './lib/log.mjs'
 import { CSV_DIR } from './lib/paths.mjs'
 
+const ENGLISH = 9 // languages.csv
+
 const tables = new Map()
 
 /**
@@ -38,6 +40,13 @@ async function readTable(name) {
     return row
   })
   return { rows, byId: header.includes('id') ? new Map(rows.map((row) => [row.id, row])) : null }
+}
+
+/** English texts of a `*_names` or `*_prose` table: Map id → text. The id is the first column. */
+export async function englishTexts(table, column = 'name') {
+  const rows = (await loadCsv(table)).rows.filter((row) => row.local_language_id === ENGLISH)
+  const [idColumn] = Object.keys(rows[0])
+  return new Map(rows.map((row) => [row[idColumn], row[column]]))
 }
 
 // No leading zeros: "007" is a code, not a number.
