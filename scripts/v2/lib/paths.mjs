@@ -7,6 +7,8 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 // Build cache (git-ignored through scripts/.cache): pinned source checkouts and downloads.
 export const CACHE = path.join(ROOT, 'scripts', '.cache', 'v2')
 export const SRC = path.join(CACHE, 'src')
+// Encoded media by sha256 of the source and the parameters, see media/encode.mjs.
+export const ENC = path.join(CACHE, 'enc')
 
 // Pinned sources inside the cache (filled by the `sources` phase, see sources.mjs).
 export const POKEAPI_REPO = path.join(SRC, 'pokeapi')

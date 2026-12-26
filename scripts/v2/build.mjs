@@ -14,6 +14,7 @@ import { buildIndex, buildRussianTexts, buildTexts } from './index.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
 import { recoverTree, writeTree } from './lib/write.mjs'
+import { buildMedia } from './media/manifest.mjs'
 import { buildMoves } from './moves.mjs'
 import { buildPokemon } from './pokemon.mjs'
 import { PINS, countSourceFiles, ensure } from './sources.mjs'
@@ -22,7 +23,7 @@ import { PINS, countSourceFiles, ensure } from './sources.mjs'
 const PHASES = {
   sources: reportSources,
   data: buildData,
-  media: null,
+  media: buildMedia,
   check: checkBuild,
 }
 
