@@ -1,0 +1,21 @@
+// Fixed locations of the v2 build. Everything else in scripts/v2 resolves paths from here.
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+
+// Build cache (git-ignored through scripts/.cache): pinned source checkouts and downloads.
+export const CACHE = path.join(ROOT, 'scripts', '.cache', 'v2')
+export const SRC = path.join(CACHE, 'src')
+
+// Pinned sources inside the cache (filled by the `sources` phase, see sources.mjs).
+export const POKEAPI_REPO = path.join(SRC, 'pokeapi')
+export const SPRITES_REPO = path.join(SRC, 'sprites')
+export const CRIES_REPO = path.join(SRC, 'cries')
+export const CSV_DIR = path.join(POKEAPI_REPO, 'data', 'v2', 'csv')
+export const SPRITES_DIR = path.join(SPRITES_REPO, 'sprites', 'pokemon')
+export const CRIES_DIR = path.join(CRIES_REPO, 'cries', 'pokemon')
+
+// Output trees: the `data` phase owns OUT_DATA, the `media` phase owns OUT_MEDIA; each replaces its tree whole.
+export const OUT_DATA = path.join(ROOT, 'public', 'data', 'v2')
+export const OUT_MEDIA = path.join(ROOT, 'public', 'media', 'v2')

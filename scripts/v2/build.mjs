@@ -1,0 +1,67 @@
+// Data and media build v2: pinned sources → public/data/v2 and public/media/v2.
+//
+//   npm run data:v2                            all phases
+//   npm run data:v2 -- --only=data,check       some phases (they always run in the order below)
+//   npm run data:v2 -- --offline               no network; fails if the source cache has gaps
+//
+// Only the `sources` phase uses the network. The others work from its cache and check it first.
+import { parseArgs } from 'node:util'
+import { loadCsv } from './csv.mjs'
+import { BuildError, log, phase } from './lib/log.mjs'
+import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
+import { recoverTree } from './lib/write.mjs'
+import { PINS, countSourceFiles, ensure } from './sources.mjs'
+
+// In build order: phase → async (sources) => void, where `sources` is the result of ensure(). null: not written yet.
+const PHASES = {
+  sources: reportSources,
+  data: null,
+  media: null,
+  check: null,
+}
+
+async function main() {
+  const { only, offline } = readFlags()
+  const missing = only.filter((name) => !PHASES[name])
+  if (missing.length) throw new BuildError(`Phases not written yet: ${missing.join(', ')}`)
+
+  for (const dir of [OUT_DATA, OUT_MEDIA]) await recoverTree(dir)
+
+  let sources
+  for (const name of only) {
+    await phase(name, async () => {
+      sources ??= await ensure({ offline: offline || name !== 'sources' })
+      await PHASES[name](sources)
+    })
+  }
+}
+
+function readFlags() {
+  const names = Object.keys(PHASES)
+  let values
+  try {
+    values = parseArgs({ options: { only: { type: 'string' }, offline: { type: 'boolean', default: false } } }).values
+  } catch (err) {
+    throw new BuildError(err.message)
+  }
+  const wanted = values.only === undefined ? names : values.only.split(',')
+  const unknown = wanted.filter((name) => !names.includes(name))
+  if (unknown.length) throw new BuildError(`Unknown phase "${unknown.join(', ')}". Phases: ${names.join(', ')}`)
+  return { only: names.filter((name) => wanted.includes(name)), offline: values.offline }
+}
+
+async function reportSources({ showdown, built }) {
+  const files = await countSourceFiles()
+  for (const [name, count] of Object.entries(files)) log(`  ${name} @ ${PINS[name].slice(0, 8)}: ${count} files`)
+  log(`  data date: ${built}`)
+  for (const table of ['pokemon_species', 'pokemon', 'pokemon_forms', 'version_groups', 'versions', 'pokedexes']) {
+    log(`  ${table}: ${(await loadCsv(table)).rows.length}`)
+  }
+  log(`  showdown @ ${PINS.showdown}: learnsets ${Object.keys(showdown.learnsets).length} keys, formats-data ${Object.keys(showdown.formatsData).length} keys`)
+  log('  ffmpeg: found, with libmp3lame')
+}
+
+main().catch((err) => {
+  console.error(err instanceof BuildError ? `\n${err.message}` : err)
+  process.exitCode = 1
+})

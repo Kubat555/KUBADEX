@@ -2,3 +2,8 @@ node_modules/
 dist/
 scripts/.cache/
 .DS_Store
+# v2 build: interrupted atomic tree swaps (writeTree cleans these up on the next start)
+public/data/v2.tmp-*
+public/data/v2.old-*
+public/media/v2.tmp-*
+public/media/v2.old-*
