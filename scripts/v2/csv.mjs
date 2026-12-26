@@ -5,7 +5,7 @@ import { parse } from 'csv-parse/sync'
 import { BuildError } from './lib/log.mjs'
 import { CSV_DIR } from './lib/paths.mjs'
 
-const ENGLISH = 9 // languages.csv
+export const ENGLISH = 9 // languages.csv
 
 const tables = new Map()
 

@@ -13,6 +13,7 @@ import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
 import { recoverTree, writeTree } from './lib/write.mjs'
 import { buildMoves } from './moves.mjs'
+import { buildPokemon } from './pokemon.mjs'
 import { PINS, countSourceFiles, ensure } from './sources.mjs'
 
 // In build order: phase → async (sources) => void, where `sources` is the result of ensure(). null: not written yet.
@@ -68,7 +69,8 @@ async function reportSources({ showdown, built }) {
 async function buildData(sources) {
   const { meta, dexFiles } = await buildMeta(sources)
   const { movesByVg, learnersByVg, movesEn, effectsEn } = await buildMoves({ ...sources, meta, dexFiles })
-  const { locationFiles } = await buildEncounters({ meta })
+  const { locationFiles, byPokemon } = await buildEncounters({ meta })
+  const { pokemonBySlug } = await buildPokemon({ meta, learnersByVg, encountersByPokemon: byPokemon })
   await writeTree(
     OUT_DATA,
     new Map([
@@ -77,6 +79,7 @@ async function buildData(sources) {
       ...filesIn('moves', movesByVg),
       ...filesIn('learners', learnersByVg),
       ...locationFiles,
+      ...filesIn('pokemon', pokemonBySlug),
       ['text/en/moves.json', movesEn],
       ['text/en/move-effects.json', effectsEn],
     ]),
