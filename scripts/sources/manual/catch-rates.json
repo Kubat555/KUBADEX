@@ -62,7 +62,7 @@
   { "species": "ursaluna", "vgs": ["scarlet-violet"], "value": 20, "note": "PokéAPI has the Legends: Arceus value" },
   { "species": "basculegion", "vgs": ["scarlet-violet"], "value": 45, "note": "PokéAPI has the Legends: Arceus value" },
   { "species": "sneasler", "vgs": ["scarlet-violet"], "value": 20, "note": "PokéAPI has the Legends: Arceus value" },
-  { "species": "overqwil", "vgs": ["scarlet-violet", "mega-dimension"], "value": 45, "note": "PokéAPI has the Legends: Arceus value" },
+  { "species": "overqwil", "vgs": ["scarlet-violet", "legends-za", "mega-dimension"], "value": 45, "note": "PokéAPI has the Legends: Arceus value" },
   { "species": "rowlet", "vgs": ["legends-arceus"], "value": 205 },
   { "species": "dartrix", "vgs": ["legends-arceus"], "value": 105 },
   { "species": "decidueye", "vgs": ["legends-arceus"], "value": 55 },

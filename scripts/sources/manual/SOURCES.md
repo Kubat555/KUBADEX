@@ -30,7 +30,7 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 | `move-changes.json` | 46 changes missing in PokéAPI `move_changelog`, with its meaning: `old` applies in VGs with a lower `order` than `vg` | Bulbapedia, List of modified moves ("Between generations") |
 | `move-overrides-za.json` | 8 values that differ only in Legends: Z-A; applied last | Bulbapedia, List of modified moves ("Within a generation"), Growth (move) |
 | `megas-za.json` | the 49 new Mega forms: `za` = base game (26), `md` = Mega Dimension (23). PokéAPI puts all of them in `mega-dimension` | Bulbapedia, Mega Evolution |
-| `stat-fixes.json` | `replacePast`: use instead of all `pokemon_stats_past` rows of the Pokémon, `until` = last generation; `current`: instead of `pokemon_stats`; `statsBy`: only in `vgs`. A stat that is not listed keeps the current value | Bulbapedia, base stat lists VI to IX |
+| `stat-fixes.json` | `replacePast`: use instead of all `pokemon_stats_past` rows of the Pokémon, `until` = last generation; `statsBy`: only in `vgs`. A stat that is not listed keeps the current value | Bulbapedia, base stat lists VI to IX |
 | `catch-rates.json` | catch rate of a species in `vgs`; elsewhere PokéAPI `capture_rate` is right. One row at most per species and VG | Bulbapedia, List of Pokémon by catch rate |
 | `showdown-keys.json` | Showdown key → slug for keys that do not match by `[a-z0-9]`; for both `learnsets` and `formats-data`. A key without a form (`meowstic`) is the species: its default Pokémon | `pokemon-showdown@0.11.11`, mod `gen9legends`. `vivillon-*` are `pokemon_forms`, not `pokemon` |
 | `effect-notes-fixes.json` | replaces the text of the same key in `move-effects.json`; with `vgs`, the note applies exactly there and not by the general rule | `source` of each entry |
@@ -40,7 +40,6 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 
 - **Snap Trap** (Grass → Steel, Generation IX) is left out: the move is not in Scarlet/Violet, PokéAPI has Grass.
 - **Cryogonal**: PokéAPI's Generation VI row says Attack 30; it was Defense that was 30, Attack was always 50.
-- **Kleavor**: PokéAPI has the Legends: Arceus stats as the current ones and no past row.
 - **Z-A stats**: Attack ×1.4 instead of Huge Power / Pure Power. Showdown's `gen9legends/pokedex.js` overrides only the three Megas
   (Starmie, Mawile, Medicham); Meditite and Medicham come from Bulbapedia.
 - **Catch rates**, three kinds of rows:
