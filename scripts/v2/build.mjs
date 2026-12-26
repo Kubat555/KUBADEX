@@ -7,6 +7,7 @@
 // Only the `sources` phase uses the network. The others work from its cache and check it first.
 import { parseArgs } from 'node:util'
 import { loadCsv } from './csv.mjs'
+import { buildEncounters } from './encounters.mjs'
 import { buildMeta } from './games.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
@@ -67,6 +68,7 @@ async function reportSources({ showdown, built }) {
 async function buildData(sources) {
   const { meta, dexFiles } = await buildMeta(sources)
   const { movesByVg, learnersByVg, movesEn, effectsEn } = await buildMoves({ ...sources, meta, dexFiles })
+  const { locationFiles } = await buildEncounters({ meta })
   await writeTree(
     OUT_DATA,
     new Map([
@@ -74,6 +76,7 @@ async function buildData(sources) {
       ...dexFiles,
       ...filesIn('moves', movesByVg),
       ...filesIn('learners', learnersByVg),
+      ...locationFiles,
       ['text/en/moves.json', movesEn],
       ['text/en/move-effects.json', effectsEn],
     ]),
