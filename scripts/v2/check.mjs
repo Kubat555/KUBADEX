@@ -162,6 +162,7 @@ export async function checkBuild(sources) {
   await checkCatalogue(checks, out)
   checkDexes(checks, out)
   checkGames(checks, out)
+  await checkDebuts(checks, out)
   checkEncounters(checks, out)
   await checkTypeCharts(checks, out)
   await checkCorrections(checks, out)
@@ -294,6 +295,22 @@ function checkGames(checks, { meta, index, moves, learners, locations, pokemon, 
   checks.none('species without a learnset', defaults.filter((entry) => !learning.has(entry.species)).map((entry) => entry.slug))
   const textless = defaults.filter((entry) => !Object.keys(entry.flavor).length)
   checks.none('species without a Pokédex text', textless.map((entry) => entry.slug))
+}
+
+/** Every form, cosmetic ones included, is in the game that introduced it; a form of a DLC is in the base game. */
+async function checkDebuts(checks, { meta, index, isIn }) {
+  const { byId: vgs } = await loadCsv('version_groups')
+  const dlcOf = new Map(meta.versionGroups.map((vg) => [vg.slug, vg.dlcOf]))
+  const rowOf = new Map(index.map((row) => [row.id, row]))
+  const lost = (await loadCsv('pokemon_forms')).rows.flatMap((form) => {
+    const debut = vgs.get(form.introduced_in_version_group_id).identifier
+    // Mega Dimension has a bit of its own in `avail`, the other DLC have not.
+    const games = [debut, dlcOf.get(debut)].filter(Boolean)
+    const row = rowOf.get(form.pokemon_id)
+    const isThere = LEFT_OUT.includes(debut) || (row && games.some((vg) => isIn(row, vg)))
+    return isThere ? [] : [`${form.identifier} in ${debut}`]
+  })
+  checks.none('a form is not in the game that introduced it', lost)
 }
 
 function checkEncounters(checks, { locations }) {

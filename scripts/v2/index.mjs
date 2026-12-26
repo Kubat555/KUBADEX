@@ -69,8 +69,8 @@ export async function buildIndex({ meta, dexFiles, learnersByVg, pokemonBySlug }
 }
 
 /**
- * Version group → Set of the ids of its Pokémon: those that learn moves there, the species of its dexes and the battle
- * forms of both.
+ * Version group → Set of the ids of its Pokémon: those that learn moves there, the species of its dexes, the battle forms
+ * of both and the forms that the game introduced.
  */
 async function loadAvailability({ vgs, dexFiles, learnersByVg, pokemonBySlug, otherForms }) {
   const newMegas = await loadManual('megas-za')
@@ -78,7 +78,7 @@ async function loadAvailability({ vgs, dexFiles, learnersByVg, pokemonBySlug, ot
   const defaultOf = new Map(defaults.map((pokemon) => [pokemon.species, pokemon]))
 
   const pokemonIn = new Map()
-  const added = { byDex: [], replaced: [], battle: [] } // for the report
+  const added = { byDex: [], replaced: [], battle: [], debut: [] } // for the report
   for (const vg of vgs) {
     const learners = new Set(Object.values(learnersByVg.get(vg.slug)).flatMap((rows) => rows.map(([id]) => id)))
     const here = new Set(learners)
@@ -98,12 +98,22 @@ async function loadAvailability({ vgs, dexFiles, learnersByVg, pokemonBySlug, ot
 
     // PokéAPI has no learnsets for Gigantamax forms and lacks those of some others. In Legends: Z-A every form of the game
     // has a learnset, because moves.mjs takes the forms from Showdown.
-    for (const { id, slug, species, battleOnly, debut } of vg.learnset === 'showdown' ? [] : otherForms) {
+    const maybeWithoutLearnset = vg.learnset === 'showdown' ? [] : otherForms
+    for (const { id, slug, species, battleOnly, debut } of maybeWithoutLearnset) {
       if (!battleOnly || here.has(id) || !here.has(defaultOf.get(species).id) || debut.order > vg.order) continue
       const [, games] = GAMES_OF_BATTLE_FORMS.find(([pattern]) => pattern.test(slug)) ?? []
       if (games && !games.includes(vg.slug)) continue
       here.add(id)
       added.battle.push(`${slug} (${vg.slug})`)
+    }
+
+    // A form is in the game that introduced it, even if PokéAPI has no learnset for it there: Origin Forme Dialga and Palkia
+    // in Legends: Arceus.
+    const speciesHere = new Set([...pokemonBySlug.values()].filter(({ id }) => here.has(id)).map(({ species }) => species))
+    for (const { id, slug, species, debut } of maybeWithoutLearnset) {
+      if (debut.identifier !== vg.slug || here.has(id) || !speciesHere.has(species)) continue
+      here.add(id)
+      added.debut.push(`${slug} (${vg.slug})`)
     }
 
     // PokéAPI has all new Megas in Mega Dimension, and their learnsets go by the dex of the species: Raichu is in the base
@@ -120,6 +130,7 @@ async function loadAvailability({ vgs, dexFiles, learnersByVg, pokemonBySlug, ot
   log(`  in a dex, but the game has only another form: ${added.replaced.join(', ')}`)
   const others = added.battle.filter((name) => !name.includes('-gmax '))
   log(`  battle forms without a learnset: ${added.battle.length - others.length} Gigantamax, ${others.join(', ')}`)
+  log(`  other forms without a learnset in the game that introduced them: ${added.debut.join(', ')}`)
   return pokemonIn
 }
 
