@@ -1,7 +1,8 @@
 # Manual tables of the v2 data build
 
 What PokéAPI lacks or has wrong, plus the game list and the rules of each game. Read by `scripts/v2/*` in the `data` phase.
-Edit by hand; a changed value needs its source in this file.
+Edit by hand; a changed value needs its source in this file. The exceptions are `yields/*` and `bdsp-tms.json`: the tools in
+`scripts/v2/tools/` write them from pinned Bulbapedia revisions, so change the tool and run it again.
 
 Base data: `PokeAPI/pokeapi` @ `6b8db7f3cb31cfaa37cb74e5c3edff124bcba5ce`. Every slug here exists in its CSV: version groups,
 versions, dexes, species, `pokemon`, `pokemon_forms`, moves, types. The only exceptions are the regions `kitakami`, `blueberry` and
@@ -15,7 +16,7 @@ versions, dexes, species, `pokemon`, `pokemon_forms`, moves, types. The only exc
 - Pokémon names and game facts belong to Nintendo, Game Freak and The Pokémon Company.
 
 A revision opens as `https://bulbapedia.bulbagarden.net/w/index.php?oldid=<revid>`. The values were collected on 2026-10-26; the
-revisions are the ones current on that day.
+revisions are the ones current on that day. The pages marked T were read by the tools on 2026-12-26, at exactly these revisions.
 
 ## Files
 
@@ -34,6 +35,8 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 | `catch-rates.json` | catch rate of a species in `vgs`; elsewhere PokéAPI `capture_rate` is right. One row at most per species and VG | Bulbapedia, List of Pokémon by catch rate |
 | `showdown-keys.json` | Showdown key → slug for keys that do not match by `[a-z0-9]`; for both `learnsets` and `formats-data`. A key without a form (`meowstic`) is the species: its default Pokémon | `pokemon-showdown@0.11.11`, mod `gen9legends`. `vivillon-*` are `pokemon_forms`, not `pokemon` |
 | `effect-notes-fixes.json` | replaces the text of the same key in `move-effects.json`; with `vgs`, the note applies exactly there and not by the general rule | `source` of each entry |
+| `yields/<list>.json` | base experience and EV yields by generation; written by `tools/repair-yields.mjs`; how to apply: notes below | Bulbapedia, List of Pokémon by effort value yield, six pages |
+| `bdsp-tms.json` | the 100 TMs of Brilliant Diamond/Shining Pearl; use instead of PokéAPI `machines`, which has 17 of them and calls TM93–TM100 `hm01`–`hm08`. Written by `tools/bdsp-tms.mjs`. Its moves are exactly the ones PokéAPI `pokemon_moves` lists as learned by machine there | Bulbapedia, List of TMs in Pokémon Brilliant Diamond and Shining Pearl |
 | `evolution-overrides.json` | corrects the computed `until` of one `pokemon_evolution` row (evolved species, VG, trigger): VG `order`, `null` = still valid | Bulbapedia, Milotic (Pokémon) |
 
 ## Notes
@@ -56,6 +59,19 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 - **Milotic**: trading with a Prism Scale works from Black/White on, and the ORAS row (level up with high Beauty) must not end it. That row
   itself is limited to Omega Ruby/Alpha Sapphire (order 18). Not covered: Brilliant Diamond/Shining Pearl have Poffins, so Beauty should
   work there too, but PokéAPI has no such row.
+- **Yields**: `{ "<pokemon slug>": { exp, ev: [HP, Atk, Def, Sp. Atk, Sp. Def, Speed], except? } }`.
+  - Lists: `III` = Generations I–III (`ev` only from III on: I and II give the base stats of the defeated Pokémon), `IV`, `V-VI`,
+    `VII` (with Let's Go), `VIII`, `IX`.
+  - `except`: the `exp` or `ev` that replaces the general one in `vgs`.
+  - A Pokémon without a key has the values of its species' default Pokémon in the same list: Bulbapedia gives a form its own row only
+    when it differs. This does not cover the 49 Megas of `megas-za.json`: the lists do not have them, so their yield is unknown.
+  - PokéAPI is not a substitute. `base_experience` mixes values of Generations VII, VIII and IX. `effort` has errors: in
+    `pokemon_stats_past` for Raichu, Alakazam, Electrode, Delcatty and Beartic; in `pokemon_stats` for Hisuian Samurott, Lilligant
+    and Braviary and for Bloodmoon Ursaluna. It also lacks old values: those of Hisuian species in Generation VIII, of Shaymin's Sky
+    Forme in IV and of Aegislash's Blade Forme in VI (both had the yield of the default form then, as the rule above gives).
+  - Left out: values no game has now (Treasures of Ruin 290 in Scarlet/Violet 1.0.0; partner Pikachu 112 and Eevee 65 before
+    Pokémon HOME 1.2.0), and Cherrim's Sunshine Form, which is not a `pokemon` in PokéAPI: 158 as in the Overcast Form, but 182 in
+    Legends: Arceus.
 
 ## Bulbapedia revisions
 
@@ -87,3 +103,12 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 | Effort level (R) | 4642510 |
 | Pokémon Legends: Z-A (R) | 4642635 |
 | Pokémon Champions (R) | 4642514 |
+| List of Pokémon by effort value yield in Generation III (T) | 4081751 |
+| List of Pokémon by effort value yield in Generation IV (T) | 4081750 |
+| List of Pokémon by effort value yield in Generations V and VI (T) | 4320818 |
+| List of Pokémon by effort value yield in Generation VII (T) | 4320879 |
+| List of Pokémon by effort value yield in Generation VIII (T) | 4324514 |
+| List of Pokémon by effort value yield in Generation IX (T) | 4575864 |
+| List of TMs in Pokémon Brilliant Diamond and Shining Pearl (T) | 4555033 |
+| Shaymin (Pokémon) | 4668840 |
+| Aegislash (Pokémon) | 4682033 |

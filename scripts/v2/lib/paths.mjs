@@ -16,6 +16,9 @@ export const CSV_DIR = path.join(POKEAPI_REPO, 'data', 'v2', 'csv')
 export const SPRITES_DIR = path.join(SPRITES_REPO, 'sprites', 'pokemon')
 export const CRIES_DIR = path.join(CRIES_REPO, 'cries', 'pokemon')
 
+// Committed manual tables; what each one holds and where it comes from: SOURCES.md in this folder.
+export const MANUAL_DIR = path.join(ROOT, 'scripts', 'sources', 'manual')
+
 // Output trees: the `data` phase owns OUT_DATA, the `media` phase owns OUT_MEDIA; each replaces its tree whole.
 export const OUT_DATA = path.join(ROOT, 'public', 'data', 'v2')
 export const OUT_MEDIA = path.join(ROOT, 'public', 'media', 'v2')
