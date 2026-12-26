@@ -1,0 +1,9 @@
+{
+  "gen2": { "mul": 256, "add": 0 },
+  "gen3": { "mul": 256, "add": 1 },
+  "gen4": { "mul": 255, "add": 1 },
+  "bdsp": { "mul": 255, "add": 1, "unverified": true },
+  "gen5-6": { "mul": 257, "add": 0 },
+  "gen7": { "mul": 256, "add": 0 },
+  "swsh-sv": { "mul": 128, "add": 0 }
+}

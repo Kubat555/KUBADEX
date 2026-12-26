@@ -1,0 +1,4 @@
+[
+  { "species": "milotic", "vg": "black-white", "trigger": "trade", "until": null },
+  { "species": "milotic", "vg": "omega-ruby-alpha-sapphire", "trigger": "level-up", "until": 18 }
+]
