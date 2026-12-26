@@ -131,6 +131,8 @@ const POKEMON_SAMPLES = [
   ['medicham', 'legends-za', { atk: 84 }],
   ['medicham', 'scarlet-violet', { atk: 60 }],
 ]
+// Abilities came with Generation III, hidden ones with Generation V.
+const GENS_WITHOUT_HIDDEN_ABILITIES = [3, 4]
 
 // Cartridge, from, to: the number of ways to evolve and what some of them must have; undefined = the key must be absent.
 const EVOLUTION_SAMPLES = [
@@ -165,6 +167,7 @@ export async function checkBuild(sources) {
   await checkCorrections(checks, out)
   checkRussian(checks, out)
   checkEras(checks, out)
+  checkHiddenAbilities(checks, out)
   await checkEvolutions(checks, out)
   checkEffects(checks, out)
   const media = await checkMedia(checks, out)
@@ -397,6 +400,16 @@ function checkEras(checks, { moves, pokemonIn }) {
   for (const [move, vg, expected] of MOVE_SAMPLES) checkValues(checks, `${move} in ${vg}`, moves.get(vg)?.get(move), expected)
   for (const [vg, list] of moves) checks.equal(`growl in ${vg}, category`, list.get('growl')?.category, STATUS)
   for (const [slug, vg, expected] of POKEMON_SAMPLES) checkValues(checks, `${slug} in ${vg}`, pokemonIn(slug, vg), expected)
+}
+
+function checkHiddenAbilities(checks, { meta, index, isIn, pokemonIn }) {
+  const early = meta.versionGroups.filter((vg) => GENS_WITHOUT_HIDDEN_ABILITIES.includes(vg.gen))
+  const wrong = early.flatMap(({ slug: vg }) =>
+    index
+      .filter((row) => isIn(row, vg) && pokemonIn(row.slug, vg)?.hiddenAbility)
+      .map((row) => `${row.slug} in ${vg}`),
+  )
+  checks.none('a hidden ability before Generation V', wrong)
 }
 
 /** Compares only the keys of `expected`. */

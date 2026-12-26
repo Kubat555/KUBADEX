@@ -59,7 +59,7 @@ export async function loadOutput() {
       evolutionsIn(defaultOf.get(to).evolution.edges, { order: orderOf(vg), regions }).filter(
         (edge) => edge.from === from && edge.to === to,
       ),
-    /** `{ types, abilities, hp, atk, … }` of a Pokémon in one game, by name. */
+    /** `{ types, abilities, hiddenAbility, hp, atk, … }` of a Pokémon in one game, by name; the hidden one is in both. */
     pokemonIn: (slug, vg) => pokemon.has(slug) && valuesInEra(pokemon.get(slug), vgBySlug.get(vg), meta),
   }
 }
@@ -97,6 +97,7 @@ function valuesInEra(pokemon, vg, meta) {
   return {
     types: inEra('types').map((type) => meta.types[type]),
     abilities: inEra('abilities').map((ability) => ability.slug),
+    hiddenAbility: inEra('abilities').find((ability) => ability.hidden)?.slug,
     ...Object.fromEntries(names.map((name, i) => [name, stats[i]])),
   }
 }

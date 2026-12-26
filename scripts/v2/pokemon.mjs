@@ -17,6 +17,10 @@ const FIRST_EV_GEN = 3
 
 const PAL_PARK_GEN = 4
 
+// Hidden abilities came with Generation V. In PokéAPI all of them are in this slot.
+const FIRST_HIDDEN_GEN = 5
+const HIDDEN_SLOT = 3
+
 /**
  * `pokemonBySlug`: slug → content of pokemon/<slug>.json, for all Pokémon of PokéAPI, forms included.
  *
@@ -230,11 +234,15 @@ async function loadAbilities() {
     }
     return slots
   }
+  // "This slot was empty until Generation IV." PokéAPI says so for most of the older Pokémon that have a hidden ability now,
+  // but not for 21 of them: Koffing, Articuno, Totodile and others.
+  const notHiddenYet = { generation_id: FIRST_HIDDEN_GEN - 1, slot: HIDDEN_SLOT, ability_id: null }
   const inherited = []
-  const abilitiesOf = ({ id, slug, base }) => {
+  const abilitiesOf = ({ id, slug, gen, base }) => {
     if (!now.has(id)) inherited.push(slug)
     const abilities = merge({}, now.get(id) ?? now.get(base.id))
-    const older = olderValues(abilities, past.get(id), merge)
+    const pastRows = past.get(id) ?? []
+    const older = olderValues(abilities, gen < FIRST_HIDDEN_GEN ? [...pastRows, notHiddenYet] : pastRows, merge)
     return {
       abilities: Object.values(abilities),
       abilitiesPast: orNone(older.map(({ until, value }) => ({ until, abilities: Object.values(value) }))),
