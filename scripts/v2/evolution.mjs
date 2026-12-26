@@ -37,7 +37,8 @@ const FLAGS = {
 }
 
 /**
- * Species id → `{ chain, edges }`, the same for the whole family. An edge is one row of PokéAPI:
+ * Species id → `{ chain, edges }`, the same for the whole family. An edge is one row of PokéAPI (two, if the friendship it
+ * needs changed while the row holds):
  * `{ from, to, since, until?, trigger, region?, fromForm?, toForm?, …conditions }`. It works from version group `since`
  * to `until`, both by `order`; edges with the same species, forms and games are different ways to do the same. Which of
  * them work in one game: evolutionsIn.
@@ -50,7 +51,7 @@ export async function loadEvolutions({ meta, formSlugs }) {
   const regions = (await loadCsv('regions')).byId
   const conditionsOf = await loadConditions()
 
-  const edges = (await loadPeriods(meta))
+  const edges = splitByFriendship(await loadPeriods(meta), { meta, eras: await loadManual('friendship') })
     .map(({ row, since, until }) => ({
       from: species.get(row.evolved_species_id).evolves_from_species_id,
       to: row.evolved_species_id,
@@ -131,6 +132,28 @@ async function loadPeriods(meta) {
     found[0].until = until ?? undefined
   }
   return periods.sort((a, b) => a.row.id - b.row.id)
+}
+
+/**
+ * How much friendship an evolution needs depends on the game and not on the Pokémon. PokéAPI has one number in a row, mostly
+ * that of today, so a row which holds in games with different numbers becomes one period for each number.
+ */
+function splitByFriendship(periods, { meta, eras }) {
+  const limits = eras.map(({ fromGen, toGen, value }) => {
+    const orders = meta.versionGroups.filter(({ gen }) => fromGen <= gen && gen <= (toGen ?? gen)).map(({ order }) => order)
+    return { value, first: Math.min(...orders), last: toGen ? Math.max(...orders) : Infinity }
+  })
+  return periods.flatMap((period) => {
+    if (period.row.minimum_happiness === null) return [period]
+    return limits.flatMap(({ value, first, last }) => {
+      const since = Math.max(period.since, first)
+      const until = Math.min(period.until ?? Infinity, last)
+      if (since > until) return []
+      // A copy: the rows of loadCsv are shared.
+      const row = { ...period.row, minimum_happiness: value }
+      return [{ row, since, until: until === Infinity ? undefined : until }]
+    })
+  })
 }
 
 /** `(row) → conditions of the edge`, only those that the row has. */

@@ -147,6 +147,11 @@ const EVOLUTION_SAMPLES = [
   ['legends-arceus', 'quilava', 'typhlosion', 1, [{ toForm: 'typhlosion-hisui' }]],
   ['sword', 'koffing', 'weezing', 1, [{ toForm: 'weezing-galar' }]],
   ['sword', 'kubfu', 'urshifu', 2, [{ trigger: 'tower-of-darkness' }, { trigger: 'tower-of-waters' }]],
+  ['crystal', 'golbat', 'crobat', 1, [{ minHappiness: 220 }]],
+  ['platinum', 'riolu', 'lucario', 1, [{ minHappiness: 220, timeOfDay: 'day' }]],
+  ['ultra-moon', 'type-null', 'silvally', 1, [{ minHappiness: 220 }]],
+  ['sword', 'golbat', 'crobat', 1, [{ minHappiness: 160 }]],
+  ['violet', 'riolu', 'lucario', 1, [{ minHappiness: 160, timeOfDay: 'day' }]],
 ]
 
 const MAX_INDEX_GZIP = 60_000

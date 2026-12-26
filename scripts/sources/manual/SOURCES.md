@@ -37,6 +37,7 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 | `effect-notes-fixes.json` | replaces the text of the same key in `move-effects.json`; with `vgs`, the note applies exactly there and not by the general rule | `source` of each entry |
 | `yields/<list>.json` | base experience and EV yields by generation; written by `tools/repair-yields.mjs`; how to apply: notes below | Bulbapedia, List of Pokémon by effort value yield, six pages |
 | `bdsp-tms.json` | the 100 TMs of Brilliant Diamond/Shining Pearl; use instead of PokéAPI `machines`, which has 17 of them and calls TM93–TM100 `hm01`–`hm08`. Written by `tools/bdsp-tms.mjs`. Its moves are exactly the ones PokéAPI `pokemon_moves` lists as learned by machine there | Bulbapedia, List of TMs in Pokémon Brilliant Diamond and Shining Pearl |
+| `friendship.json` | friendship that an evolution needs, by generation; replaces every `minimum_happiness` of `pokemon_evolution`, where PokéAPI has one number for all games (160 in 17 rows of 20) | Bulbapedia, Friendship: "at least 220 friendship from Generations II to VII, or 160 friendship from Generation VIII onwards" |
 | `evolution-overrides.json` | corrects the computed `until` of one `pokemon_evolution` row (evolved species, VG, trigger): VG `order`, `null` = still valid | Bulbapedia, Milotic (Pokémon) |
 
 ## Notes
