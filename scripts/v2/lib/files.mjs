@@ -1,0 +1,14 @@
+// Reading of folders, for the checks of the finished output.
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { exists } from './cache.mjs'
+
+/** All files below a folder, sorted: `[{ file, size }]`, `file` relative to it. Empty if there is no such folder. */
+export async function listFiles(dir) {
+  if (!(await exists(dir))) return []
+  const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true })
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name))
+  return Promise.all(
+    files.sort().map(async (file) => ({ file: path.relative(dir, file), size: (await fs.stat(file)).size })),
+  )
+}

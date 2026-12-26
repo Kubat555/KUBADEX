@@ -6,6 +6,7 @@
 //
 // Only the `sources` phase uses the network. The others work from its cache and check it first.
 import { parseArgs } from 'node:util'
+import { checkBuild } from './check.mjs'
 import { loadCsv } from './csv.mjs'
 import { buildEncounters } from './encounters.mjs'
 import { buildMeta } from './games.mjs'
@@ -22,7 +23,7 @@ const PHASES = {
   sources: reportSources,
   data: buildData,
   media: null,
-  check: null,
+  check: checkBuild,
 }
 
 async function main() {
