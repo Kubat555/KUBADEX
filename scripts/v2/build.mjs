@@ -11,6 +11,7 @@ import { buildMeta } from './games.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
 import { recoverTree, writeTree } from './lib/write.mjs'
+import { buildMoves } from './moves.mjs'
 import { PINS, countSourceFiles, ensure } from './sources.mjs'
 
 // In build order: phase → async (sources) => void, where `sources` is the result of ensure(). null: not written yet.
@@ -65,8 +66,22 @@ async function reportSources({ showdown, built }) {
 /** Builds every part of public/data/v2, then replaces the tree. */
 async function buildData(sources) {
   const { meta, dexFiles } = await buildMeta(sources)
-  await writeTree(OUT_DATA, new Map([['meta.json', meta], ...dexFiles]))
+  const { movesByVg, learnersByVg, movesEn, effectsEn } = await buildMoves({ ...sources, meta, dexFiles })
+  await writeTree(
+    OUT_DATA,
+    new Map([
+      ['meta.json', meta],
+      ...dexFiles,
+      ...filesIn('moves', movesByVg),
+      ...filesIn('learners', learnersByVg),
+      ['text/en/moves.json', movesEn],
+      ['text/en/move-effects.json', effectsEn],
+    ]),
+  )
 }
+
+/** Map of name → content as entries for writeTree: `<dir>/<name>.json`. */
+const filesIn = (dir, byName) => [...byName].map(([name, content]) => [`${dir}/${name}.json`, content])
 
 main().catch((err) => {
   console.error(err instanceof BuildError ? `\n${err.message}` : err)
