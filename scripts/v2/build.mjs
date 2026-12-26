@@ -10,13 +10,14 @@ import { loadCsv } from './csv.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
 import { recoverTree } from './lib/write.mjs'
+import { buildMedia } from './media/manifest.mjs'
 import { PINS, countSourceFiles, ensure } from './sources.mjs'
 
 // In build order: phase → async (sources) => void, where `sources` is the result of ensure(). null: not written yet.
 const PHASES = {
   sources: reportSources,
   data: null,
-  media: null,
+  media: buildMedia,
   check: null,
 }
 
