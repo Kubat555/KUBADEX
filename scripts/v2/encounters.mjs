@@ -103,6 +103,13 @@ async function loadAreas() {
   )
 }
 
+/** Location id → English name, "Route 1 (Hau’oli Outskirts)"; a few locations have none. */
+export async function locationNames() {
+  const names = await englishTexts('location_names')
+  const subtitles = await englishTexts('location_names', 'subtitle')
+  return new Map([...names].map(([id, name]) => [id, subtitles.get(id) ? `${name} (${subtitles.get(id)})` : name]))
+}
+
 /**
  * English name of an area. PokéAPI has official names for locations only. Its names of areas are descriptions by its
  * editors, with slips in the plain ones ("Road 101", "Sinjoy Ruins"), so an area that is the whole location gets the
@@ -110,12 +117,10 @@ async function loadAreas() {
  * the location. A few areas have two descriptions; the later one, which englishTexts takes, is the better one.
  */
 async function loadNames() {
-  const names = await englishTexts('location_names')
-  const subtitles = await englishTexts('location_names', 'subtitle')
+  const names = await locationNames()
   const descriptions = await englishTexts('location_area_prose')
   return ({ slug, areaId, locationId, isWhole }) => {
-    const subtitle = subtitles.get(locationId)
-    const name = subtitle ? `${names.get(locationId)} (${subtitle})` : names.get(locationId)
+    const name = names.get(locationId)
     // The slug tells a route from "Victory Road 2".
     const description = descriptions
       .get(areaId)

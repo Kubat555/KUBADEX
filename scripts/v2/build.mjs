@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util'
 import { loadCsv } from './csv.mjs'
 import { buildEncounters } from './encounters.mjs'
 import { buildMeta } from './games.mjs'
+import { buildIndex, buildRussianTexts, buildTexts } from './index.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
 import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
 import { recoverTree, writeTree } from './lib/write.mjs'
@@ -71,10 +72,12 @@ async function buildData(sources) {
   const { movesByVg, learnersByVg, movesEn, effectsEn } = await buildMoves({ ...sources, meta, dexFiles })
   const { locationFiles, byPokemon } = await buildEncounters({ meta })
   const { pokemonBySlug } = await buildPokemon({ meta, learnersByVg, encountersByPokemon: byPokemon })
+  const index = await buildIndex({ meta, dexFiles, learnersByVg, pokemonBySlug })
   await writeTree(
     OUT_DATA,
     new Map([
       ['meta.json', meta],
+      ['index.json', index],
       ...dexFiles,
       ...filesIn('moves', movesByVg),
       ...filesIn('learners', learnersByVg),
@@ -82,6 +85,8 @@ async function buildData(sources) {
       ...filesIn('pokemon', pokemonBySlug),
       ['text/en/moves.json', movesEn],
       ['text/en/move-effects.json', effectsEn],
+      ...(await buildTexts({ pokemonBySlug })),
+      ...(await buildRussianTexts()),
     ]),
   )
 }
