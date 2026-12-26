@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { loadCsv } from './csv.mjs'
 import { writeFileAtomic } from './lib/cache.mjs'
 import { listFiles } from './lib/files.mjs'
-import { BuildError, log, warn } from './lib/log.mjs'
+import { BuildError, log } from './lib/log.mjs'
 import { loadManual } from './lib/manual.mjs'
 import { CACHE, MANUAL_DIR, OUT_DATA, OUT_MEDIA, ROOT } from './lib/paths.mjs'
 import { loadOutput } from './output.mjs'
@@ -171,8 +171,8 @@ export async function checkBuild(sources) {
   const size = await checkBudgets(checks)
 
   const file = path.join(CACHE, 'report.md')
-  await writeFileAtomic(file, await buildReport({ out, checks, media, size, showdown: sources.showdown }))
-  log(`  checks: ${checks.count}, errors: ${checks.errors.length}, warnings: ${checks.warnings.length}`)
+  await writeFileAtomic(file, await buildReport({ out, checks, media, size, sources }))
+  log(`  checks: ${checks.count}, errors: ${checks.errors.length}`)
   log(`  report: ${path.relative(ROOT, file)}`)
   if (checks.errors.length) {
     throw new BuildError(`The build has errors:\n${checks.errors.map((error) => `  - ${error}`).join('\n')}`)
@@ -184,7 +184,6 @@ function createChecks() {
   const checks = {
     count: 0,
     errors: [],
-    warnings: [],
     /** `error`: what is wrong if the test fails. */
     ok(error, test) {
       checks.count++
@@ -204,10 +203,6 @@ function createChecks() {
     none(what, found) {
       const more = found.length > 10 ? ` and ${found.length - 10} more` : ''
       checks.ok(`${what}: ${found.slice(0, 10).join(', ')}${more}`, !found.length)
-    },
-    warn(message) {
-      checks.warnings.push(message)
-      warn(message)
     },
   }
   return checks
@@ -392,8 +387,7 @@ function checkRussian(checks, { meta, en, ru }) {
   checks.equal('regions with a Russian name in meta.json', meta.regions.filter((region) => region.ru).length, 10)
 
   for (const name of RU_EFFECTS) {
-    if (ru.has(name)) checks.same(`keys of i18n/ru/${name}.json`, Object.keys(ru.get(name)), Object.keys(en.get(name)))
-    else checks.warn(`no i18n/ru/${name}.json yet: the Russian effect texts are not checked`)
+    checks.same(`keys of i18n/ru/${name}.json`, Object.keys(ru.get(name) ?? {}), Object.keys(en.get(name)))
   }
 }
 
@@ -456,11 +450,20 @@ function checkEffects(checks, { moves, en, orderOf }) {
  */
 async function checkMedia(checks, out) {
   const files = new Set((await listFiles(OUT_MEDIA)).map(({ file }) => file))
-  if (!files.has('manifest.json')) {
-    checks.warn('no public/media/v2/manifest.json yet: pictures and cries are not checked')
-    return null
-  }
+  const hasManifest = files.has('manifest.json')
+  checks.ok('no public/media/v2/manifest.json: pictures and cries are not checked, run the media phase', hasManifest)
+  if (!hasManifest) return null
   const { missing, sets } = JSON.parse(await fs.readFile(path.join(OUT_MEDIA, 'manifest.json'), 'utf8'))
+
+  // Without these two the search below would hide a lost atlas: it goes on to the next place.
+  checks.same('sprite sets in manifest.json', Object.keys(sets), Object.keys(SPRITE_SETS))
+  const lost = Object.entries(sets).flatMap(([set, { files: atlases, frames, shiny = {} }]) =>
+    [...Object.entries(frames), ...Object.entries(shiny)]
+      .filter(([, [atlas]]) => !files.has(atlases[atlas]))
+      .map(([slug]) => `${slug} (${set})`),
+  )
+  checks.none('sprites whose atlas is missing', lost)
+
   const without = { art: new Set(missing.art), home: new Set(missing.home) }
   const silent = { latest: new Set(missing.cries.latest), legacy: new Set(missing.cries.legacy) }
   const inSet = (set, { slug }) => sets[set]?.frames[slug] && sets[set].files[sets[set].frames[slug][0]]
@@ -503,7 +506,7 @@ async function checkMedia(checks, out) {
 
 // --- budgets ---
 
-/** Returns the number of files in public/, v1 included, and their size in bytes. */
+/** Returns the size of index.json in bytes of gzip and all files of public/, v1 included. */
 async function checkBudgets(checks) {
   const index = gzipSync(await fs.readFile(path.join(OUT_DATA, 'index.json'))).length
   checks.ok(`index.json: ${index} bytes gzip, the limit is ${MAX_INDEX_GZIP}`, index <= MAX_INDEX_GZIP)
@@ -511,5 +514,5 @@ async function checkBudgets(checks) {
   const large = files.filter(({ size }) => size > MAX_FILE).map(({ file, size }) => `${file} (${size} bytes)`)
   checks.none(`files in public/ over ${MAX_FILE} bytes`, large)
   checks.ok(`${files.length} files in public/, the limit is ${MAX_PUBLIC_FILES}`, files.length <= MAX_PUBLIC_FILES)
-  return { index, files: files.length, bytes: files.reduce((sum, { size }) => sum + size, 0) }
+  return { index, files }
 }

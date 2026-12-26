@@ -7,7 +7,10 @@ import { exists } from './cache.mjs'
 export async function listFiles(dir) {
   if (!(await exists(dir))) return []
   const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true })
-  const files = entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name))
+  // Finder puts a .DS_Store into the folders it shows. It is not in git, so it is no part of the output.
+  const files = entries
+    .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
+    .map((entry) => path.join(entry.parentPath, entry.name))
   return Promise.all(
     files.sort().map(async (file) => ({ file: path.relative(dir, file), size: (await fs.stat(file)).size })),
   )

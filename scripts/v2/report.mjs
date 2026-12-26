@@ -1,7 +1,10 @@
 // scripts/.cache/v2/report.md: what the sources do not have, and the choices of the build that a person should look through.
+import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { loadCsv } from './csv.mjs'
 import { loadManual } from './lib/manual.mjs'
+import { findSprites, loadMediaSlugs } from './media/slugs.mjs'
+import { PICTURE_DIRS } from './sources.mjs'
 
 const ZA_VGS = ['legends-za', 'mega-dimension']
 
@@ -15,9 +18,10 @@ const MAX_WAYS = 6
 
 /**
  * The text of the report. `out`: the output as check.mjs reads it; `checks`: the results; `media`: how pictures and cries
- * were found, or null; `size`: files and bytes; `showdown`: the parsed Showdown tables.
+ * were found, or null; `size`: `{ index, files }`, bytes of index.json in gzip and all files of public/; `sources`: the
+ * result of ensure().
  */
-export async function buildReport({ out, checks, media, size, showdown }) {
+export async function buildReport({ out, checks, media, size, sources }) {
   const { rows: allSpecies } = await loadCsv('pokemon_species')
   const speciesSlug = new Map(allSpecies.map((species) => [species.id, species.identifier]))
   // One cartridge for each version group: the two versions of a game evolve and teach alike.
@@ -27,6 +31,7 @@ export async function buildReport({ out, checks, media, size, showdown }) {
     '# Data build v2: report',
     `PokéAPI of ${out.meta.built}. Written by the \`check\` phase, do not edit.`,
     checksSection(checks, size),
+    filesSection(size),
     media ? mediaSection(media) : '',
     '# Gaps of the sources',
     await encountersSection(context),
@@ -35,11 +40,12 @@ export async function buildReport({ out, checks, media, size, showdown }) {
     learnsetsSection(context),
     await valuesSection(context),
     await namesSection(context),
+    await spritesSection(sources),
     '# Choices of the build',
     await impossibleSection(context),
     evolutionSection(context),
     notesSection(context),
-    await showdownSection(context, showdown),
+    await showdownSection(context, sources.showdown),
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -58,16 +64,33 @@ const listed = (items) => (items.length ? `${items.length}: ${items.join(', ')}`
 
 const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`
 
-function checksSection({ count, errors, warnings }, { index, files, bytes }) {
+function checksSection({ count, errors }, { index }) {
   return section(
     'Checks',
-    bullets([
-      `${count} checks, ${errors.length} errors, ${warnings.length} warnings`,
-      `\`index.json\`: ${(index / 1000).toFixed(1)} KB gzip`,
-      `\`public/\` with v1: ${files} files, ${megabytes(bytes)}`,
-    ]),
+    bullets([`${count} checks, ${errors.length} errors`, `\`index.json\`: ${(index / 1000).toFixed(1)} KB gzip`]),
     errors.length && `Errors:\n\n${bullets(errors)}`,
-    warnings.length && `Warnings:\n\n${bullets(warnings)}`,
+  )
+}
+
+/** Files and megabytes of public/ by folder: those of v2 one by one, those of v1 whole. */
+function filesSection({ files }) {
+  const folderOf = ({ file }) => {
+    const dirs = path.dirname(file).split(path.sep)
+    return dirs.slice(0, dirs[1] === 'v2' ? 3 : 1).join('/')
+  }
+  const row = (name, list) => {
+    const sizes = list.map(({ size }) => size)
+    const total = sizes.reduce((sum, size) => sum + size, 0)
+    return [name, list.length, megabytes(total), `${(Math.max(...sizes) / 1000).toFixed(1)} KB`]
+  }
+  const folders = [...Map.groupBy(files, folderOf)].sort(([a], [b]) => (a < b ? -1 : 1))
+  return section(
+    'Files in public/',
+    'The folders without `v2` in their path belong to v1, `.` is `public/` itself.',
+    table(
+      ['Folder', 'Files', 'Size', 'Largest file'],
+      [...folders.map(([folder, list]) => row(folder, list)), row('all', files)],
+    ),
   )
 }
 
@@ -239,6 +262,22 @@ async function namesSection({ out }) {
       `types: ${listed(meta.types.filter((type) => !ru.get('types')?.[type]))}`,
       `regions: ${listed(meta.regions.filter((region) => !region.ru).map((region) => region.slug))}`,
     ]),
+  )
+}
+
+/** Sprite files that no picture is made of. */
+async function spritesSection({ spritesDir }) {
+  const slugs = await loadMediaSlugs()
+  const rows = []
+  for (const dir of PICTURE_DIRS) {
+    const { ignored } = await findSprites(path.join(spritesDir, dir), slugs)
+    if (ignored.length) rows.push([path.posix.join('sprites/pokemon', dir), ignored.join(', ')])
+  }
+  return section(
+    'Sprite files left out',
+    'Their names belong to no Pokémon or form (eggs, placeholders, beta sprites), or the picture is a wrong one: `WRONG` in ' +
+      '`scripts/v2/media/slugs.mjs`.',
+    table(['Folder', 'Files'], rows),
   )
 }
 

@@ -43,6 +43,9 @@ export const SPRITE_SETS = {
 // Official artwork, relative to `spritesDir`.
 export const ART_DIR = 'other/official-artwork'
 
+// Every folder with pictures, relative to `spritesDir`.
+export const PICTURE_DIRS = [...Object.values(SPRITE_SETS).flatMap((set) => Object.values(set)), ART_DIR]
+
 function withShiny(front) {
   return { front, shiny: `${front}/shiny` }
 }
@@ -61,7 +64,7 @@ const REPOS = [
     name: 'sprites',
     url: 'https://github.com/PokeAPI/sprites.git',
     root: SPRITES_REPO,
-    dirs: [...Object.values(SPRITE_SETS).flatMap((set) => Object.values(set)), ART_DIR].map((d) => path.join(SPRITES_DIR, d)),
+    dirs: PICTURE_DIRS.map((dir) => path.join(SPRITES_DIR, dir)),
     ext: '.png',
   },
   {

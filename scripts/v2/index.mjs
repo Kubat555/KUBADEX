@@ -1,13 +1,10 @@
 // index.json (all Pokémon in short, for the grid and the search), the English texts except those of the moves
 // (moves.mjs), and the Russian ones, i18n/ru.
-import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { englishTexts, loadCsv } from './csv.mjs'
 import { locationNames } from './encounters.mjs'
-import { exists } from './lib/cache.mjs'
 import { log, warn } from './lib/log.mjs'
 import { loadManual, loadRu } from './lib/manual.mjs'
-import { RU_DIR } from './lib/paths.mjs'
 import { canonicalJson } from './lib/write.mjs'
 
 const COLS = ['id', 'slug', 'species', 'form', 'types', 'stats', 'gen', 'avail', 'past']
@@ -218,9 +215,6 @@ async function buildAbilityEffects() {
 /** Path in the data tree → content, for i18n/ru: the committed Russian sources as they are. */
 export async function buildRussianTexts() {
   const files = new Map()
-  for (const [name, source] of Object.entries(RU_FILES)) {
-    if (await exists(path.join(RU_DIR, `${source}.json`))) files.set(`i18n/ru/${name}.json`, await loadRu(source))
-    else warn(`no Russian texts yet: scripts/sources/ru/${source}.json`)
-  }
+  for (const [name, source] of Object.entries(RU_FILES)) files.set(`i18n/ru/${name}.json`, await loadRu(source))
   return files
 }

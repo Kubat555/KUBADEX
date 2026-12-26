@@ -19,7 +19,7 @@ import { buildMoves } from './moves.mjs'
 import { buildPokemon } from './pokemon.mjs'
 import { PINS, countSourceFiles, ensure } from './sources.mjs'
 
-// In build order: phase → async (sources) => void, where `sources` is the result of ensure(). null: not written yet.
+// In build order: phase → async (sources) => void, where `sources` is the result of ensure().
 const PHASES = {
   sources: reportSources,
   data: buildData,
@@ -29,9 +29,6 @@ const PHASES = {
 
 async function main() {
   const { only, offline } = readFlags()
-  const missing = only.filter((name) => !PHASES[name])
-  if (missing.length) throw new BuildError(`Phases not written yet: ${missing.join(', ')}`)
-
   for (const dir of [OUT_DATA, OUT_MEDIA]) await recoverTree(dir)
 
   let sources
