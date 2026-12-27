@@ -124,10 +124,12 @@ function headOf({ label, ev }, i) {
   }
 }
 
+/** The best place on a small tablet: its name takes two lines, and what it gives stands below the number, as wide as both. */
+const isNarrowBest = computed(() => screen.value === 'middle' && width.value < 900)
 /** The width of the tiles of the best place. They stand beside its name, and three of them get more room if there is any. */
 const bestTiles = computed(() => {
   if (screen.value === 'phone') return width.value - 32
-  if (screen.value === 'middle') return width.value < 900 ? 290 : 360
+  if (screen.value === 'middle') return isNarrowBest.value ? 290 : 360
   return hotspots.value[0].mons.length > 2 && width.value > 1250 ? 640 : 484
 })
 
@@ -149,7 +151,7 @@ const bestSizes = computed(() => (screen.value === 'phone'
   : null))
 const bestName = computed(() => {
   const { label } = hotspots.value[0]
-  const isOneLine = screen.value === 'wide' || (screen.value === 'middle' && width.value >= 900)
+  const isOneLine = screen.value !== 'phone' && !isNarrowBest.value
   return { class: { 'whitespace-nowrap': isOneLine }, style: { '--em': isOneLine ? lineEm(label) : twoLinesEm(label) } }
 })
 
@@ -212,7 +214,7 @@ const NOTES = [['1', 'once'], ['×2', 'brace'], ['×2', 'pokerus']]
             :style="card === 'first' ? { gridTemplateColumns: screen === 'phone' ? null : `minmax(0, 1fr) ${room}px` } : head.style"
           >
             <template v-if="card === 'first'">
-              <div class="best" :style="bestSizes">
+              <div class="best" :class="{ 'is-narrow': isNarrowBest }" :style="bestSizes">
                 <span class="rank font-display text-accent">{{ i + 1 }}</span>
                 <h2 class="@container min-w-0">
                   <span class="title-fit block font-display" v-bind="bestName">{{ label }}</span>
@@ -314,6 +316,8 @@ li { min-width: 0; }
 :is(.is-middle, .is-wide) .best { grid-template-rows: auto 1fr auto; gap: 18px 28px; }
 :is(.is-middle, .is-wide) .best .rank { grid-row: span 2; margin-top: 8px; line-height: 0.67; }
 :is(.is-middle, .is-wide) .best h2 { margin-top: 2px; line-height: 0.76; }
+.is-middle .best.is-narrow .rank { grid-row: 1; }
+.is-middle .best.is-narrow .value { grid-column: 1 / -1; }
 /* 0.67 is the height of the capitals: name and EVs together are as high as the number. */
 .is-wide .best { grid-template-rows: auto auto 1fr; row-gap: 24px; }
 .is-wide .best :is(h2, .value > :first-child) { line-height: 0.67; }

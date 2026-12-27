@@ -444,7 +444,7 @@
     "per": "per encounter",
     "gain": "+{n} EV",
     "notes": {
-      "once": "One knock-out per encounter, met the listed way. One-time encounters are left out.",
+      "once": "One knock-out per encounter, met the listed way. One‑time encounters are left out.",
       "brace": "Macho Brace doubles the gain.",
       "pokerus": "Pokérus doubles it again."
     }
