@@ -418,7 +418,8 @@
     "versionLabel": "Version",
     "atMost": "up to",
     "bestArea": "Best area: {area}",
-    "mainArea": "main"
+    "mainArea": "main",
+    "back": "Back to the map"
   },
   "bosses": {
     "gyms": "Gym leaders",
