@@ -10,12 +10,12 @@ const { t } = useI18n()
 <template>
   <div role="status" class="flex flex-col items-center gap-3 py-20">
     <svg aria-hidden="true" viewBox="0 0 32 32" class="size-10 animate-spin" style="animation-duration: 0.9s">
-      <circle cx="16" cy="16" r="14" class="fill-dex" />
-      <path d="M2 16a14 14 0 0 0 28 0Z" class="fill-ink" />
-      <rect x="2" y="14.5" width="28" height="3" class="fill-bg" />
-      <circle cx="16" cy="16" r="5" class="fill-bg" />
-      <circle cx="16" cy="16" r="3" class="fill-ink" />
+      <circle cx="16" cy="16" r="15" fill="#fff" />
+      <path d="M1 16a15 15 0 0 1 30 0z" fill="#e5391f" />
+      <path d="M1 16h30" stroke="#14171f" stroke-width="3" />
+      <circle cx="16" cy="16" r="15" fill="none" stroke="#14171f" stroke-width="2" />
+      <circle cx="16" cy="16" r="4.5" fill="#fff" stroke="#14171f" stroke-width="2.5" />
     </svg>
-    <p class="font-display text-base uppercase tracking-[2px] text-dim">{{ label ?? t('common.loading') }}</p>
+    <p class="text-base font-semibold text-soft">{{ label ?? t('common.loading') }}</p>
   </div>
 </template>

@@ -110,12 +110,7 @@ const columns = computed(() => (byLevel.value ? 7 : 6))
                 </button>
               </td>
               <td class="py-2 pr-3"><TypeBadge :type="r.type" size="sm" /></td>
-              <td class="py-2 pr-3">
-                <span
-                  class="rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider"
-                  :style="{ color: CLASS_STYLE[r.class].color, background: `color-mix(in srgb, ${CLASS_STYLE[r.class].color} 14%, transparent)` }"
-                >{{ t(CLASS_STYLE[r.class].key) }}</span>
-              </td>
+              <td class="py-2 pr-3 text-muted">{{ t(CLASS_STYLE[r.class].key) }}</td>
               <td class="num py-2 pr-3 text-right text-muted">{{ r.power ?? '—' }}</td>
               <td class="num py-2 pr-3 text-right text-muted">{{ r.accuracy ?? '—' }}</td>
               <td class="num py-2 text-right text-muted">{{ r.pp }}</td>

@@ -25,12 +25,31 @@ const RENDERS = {
   'omega-ruby-alpha-sapphire': { width: 144, height: 128 },
   home: { width: 128, height: 128 },
 }
-const MAX_RENDER_SCALE = 1.5
+export const MAX_RENDER_SCALE = 1.5
 
 // The zoom of the page changes the density, and a zoom is a resize.
 const isDense = () => window.devicePixelRatio >= 2
 const dense = ref(isDense())
 window.addEventListener('resize', () => { dense.value = isDense() })
+
+const BOX_SCALES = [3, 2, 1.5, 1]
+
+/**
+ * How large a sprite of the set can be in a square of `box` CSS px: `scale` of the pixels of the set (a render: of its slot),
+ * `width` and `height` of the whole canvas in it. Pixel art gets the largest of ×3, ×2, ×1.5 (only on a dense screen, see
+ * above) and ×1 that fits; a canvas larger than the box stays at ×1. Reactive, like `spriteSlot`.
+ */
+export function spriteFit(set, box) {
+  const pixels = PIXELS[set]
+  if (pixels) {
+    const { canvas } = pixels
+    const scale = BOX_SCALES.find((k) => canvas * k <= box && (dense.value || k !== 1.5)) ?? 1
+    return { scale, width: canvas * scale, height: canvas * scale }
+  }
+  const { width, height } = RENDERS[set]
+  const scale = Math.min(MAX_RENDER_SCALE, box / width, box / height)
+  return { scale, width: width * scale, height: height * scale }
+}
 
 /**
  * How a set is drawn now: `width` and `height` of the slot in CSS px, `scaleOf(w, h)` for a frame of that size,

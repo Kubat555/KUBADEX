@@ -31,7 +31,7 @@ const KIND_STYLE = {
   event: { fill: 'transparent', stroke: '#3d8ea8' },
 }
 
-// pixel glyph in the middle of a place that has neither a city name nor a route number
+// icon in the middle of a place that has neither a city name nor a route number
 const GLYPH = { cave: 'cave', forest: 'forest' }
 const GLYPH_SIZE = 16
 
@@ -158,6 +158,7 @@ function strokeFor(p) {
         <Icon
           v-else
           :name="GLYPH[p.kind] ?? 'landmark'"
+          :size="GLYPH_SIZE"
           :x="center(p).x - GLYPH_SIZE / 2"
           :y="center(p).y - GLYPH_SIZE / 2"
           class="pointer-events-none text-muted opacity-80"

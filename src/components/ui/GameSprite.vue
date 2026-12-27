@@ -1,20 +1,29 @@
 <script setup>
 // The picture of a Pokémon in a game: a frame of an atlas of the game's sprite set, or the HOME picture, at the bottom
-// centre of a slot whose size depends only on the set. Decoration: the name must be written next to it. Without a frame,
-// or when a file does not load, the slot stays empty and keeps its size.
+// centre of a slot whose size depends only on the set, or of a square of `box` px, as large as it fits there. Decoration: the
+// name must be written next to it. Without a frame, or when a file does not load, the slot stays empty and keeps its size.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { loadFrames } from '../../lib/api'
-import { spriteSlot } from '../../lib/spriteSets'
+import { MAX_RENDER_SCALE, spriteFit, spriteSlot } from '../../lib/spriteSets'
 
 const props = defineProps({
   set: { type: String, required: true }, // `spriteSet` of the cartridge
   slug: { type: String, required: true },
   shiny: { type: Boolean, default: false },
+  box: { type: Number, default: null },
 })
 
 const MEDIA = `${import.meta.env.BASE_URL}media/v2/`
 
-const slot = computed(() => spriteSlot(props.set))
+const slot = computed(() => {
+  const own = spriteSlot(props.set)
+  if (props.box === null) return own
+  const { scale, width, height } = spriteFit(props.set, props.box)
+  const scaleOf = own.isPixelArt ? () => scale : (w, h) => Math.min(MAX_RENDER_SCALE, width / w, height / h)
+  return { ...own, width, height, scaleOf }
+})
+// the place it takes on the page
+const place = computed(() => ({ width: `${props.box ?? slot.value.width}px`, height: `${props.box ?? slot.value.height}px` }))
 
 // The normal HOME pictures are single files, twice as sharp as the frames of the shiny ones.
 const homeFile = computed(() => (props.set === 'home' && !props.shiny ? `${MEDIA}home/${props.slug}.avif` : null))
@@ -55,7 +64,7 @@ const frameStyle = computed(() => {
   <span
     aria-hidden="true"
     class="flex shrink-0 items-end justify-center"
-    :style="{ width: `${slot.width}px`, height: `${slot.height}px` }"
+    :style="place"
   >
     <img
       v-if="homeFile && homeFile !== failedFile"

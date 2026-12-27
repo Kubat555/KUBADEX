@@ -2,14 +2,8 @@ export const dexNo = (n) => '#' + String(n).padStart(3, '0')
 
 export const STAT_ORDER = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
 
-/** Color a base stat value on the classic 0–180 scale. */
-export function statColor(v) {
-  if (v < 50) return 'var(--color-bad)'
-  if (v < 75) return '#eb9c46'
-  if (v < 100) return 'var(--color-warn)'
-  if (v < 125) return 'var(--color-good)'
-  return '#4dd3c0'
-}
+/** The fill of the bar of a base stat: 100 and more stand out. */
+export const statColor = (v) => (v >= 100 ? 'var(--color-accent)' : 'var(--bar)')
 
-// full digits, not ½/¼ precomposed glyphs — those render tiny at any font size
-export const fmtMult = (m) => (m === 0.5 ? '0.5' : m === 0.25 ? '0.25' : String(m))
+/** A damage multiplier as text; the caller writes the × before it. */
+export const fmtMult = (m) => (m === 0.5 ? '½' : m === 0.25 ? '¼' : String(m))
