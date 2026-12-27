@@ -97,16 +97,18 @@ const layout = computed(() => {
 // px of the game that a sprite stands too high in its frame
 const HIGH = { luvdisc: 9 }
 
-// Large tiles one under the other: their sprites stand a little in, so that the words are not all at the left.
-const inset = (scale) => (scale > 1 ? 36 : 0)
+// Large tiles one under the other: their sprites stand a little in, so that the words are not all at the left. Less in a narrow
+// card, there the words need the width.
+const inset = (scale) => (scale > 1 ? Math.max(0, Math.min(36, Math.round((props.room - 260) / 2))) : 0)
 
 const styleOf = ({ scale, name, text, height, words, span = 1, rows = 1 }, row) => ({
   '--tile': `var(--color-type-${row.types[0]})`,
   '--max': `${name / 16}rem`,
   '--text': `${text / 16}rem`,
   '--em': lineEm(nameOf(row)),
-  // what the words have to share the width with: the sprite, the gap, the padding, and on `ends` the numbers
-  '--taken': words === 'under' ? '12px' : `${scale * 64 + 22 + (words === 'ends' ? 126 : words === 'after' ? inset(scale) : 0)}px`,
+  // What the words share the width with: the sprite, the gap, on `ends` the numbers, and as much free at the right as the sprite
+  // stands in at the left. The padding of the tile does not count: 100cqi is the width inside it.
+  '--taken': words === 'under' ? '12px' : `${scale * 64 + (words === 'beside' ? 10 : 8) + (words === 'ends' ? 126 : words === 'after' ? inset(scale) : 0)}px`,
   '--inset': `${inset(scale)}px`,
   minHeight: `${height}px`,
   gridColumn: `span ${span}`,

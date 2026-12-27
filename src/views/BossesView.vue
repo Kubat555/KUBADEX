@@ -93,14 +93,21 @@ function levelsOf(group, place) {
 const content = useTemplateRef('content')
 const width = useWidth(content)
 const isPhone = useIsPhone()
-const isWide = computed(() => width.value >= 1130 * FONT_SCALE)
+// 1280px less the margins and the scroll bar of Windows are 1137px
+const isWide = computed(() => width.value >= 1136 * FONT_SCALE)
 
 const tileWidth = (n, all, gap = 10) => (all - (n - 1) * gap) / n
 /** ×1 to ×`most`; a frame may stick out of the tile by 6px at both sides, there it is nearly always empty. */
 const scaleFor = (px, most) => Math.min(most, Math.max(1, Math.floor(px / 58)))
 
-/** A gym strip has its team beside it on a wide screen, below it on others. */
-const stripWidth = computed(() => (width.value >= 1250 * FONT_SCALE ? 610 : 500) * FONT_SCALE)
+/**
+ * A gym strip has its team beside it on a wide screen, below it on others. Beside a team it is 610px wide, or as wide as five
+ * sprites in ×2 leave it: their tiles need 116px each.
+ */
+const TEAM_OF_FIVE = 5 * 116 + 4 * 10
+const stripWidth = computed(() => (isWide.value ? Math.min(610 * FONT_SCALE, width.value - 10 - TEAM_OF_FIVE) : width.value))
+/** Too narrow for its words in one line, unless number, figure and plates stand closer. */
+const isTight = computed(() => stripWidth.value < 608 * FONT_SCALE)
 
 /** The tiles of a gym team: `columns` of the grid, and for each tile its span, scale and size. */
 function gymTiles(n) {
@@ -175,7 +182,7 @@ const typeColor = (type) => `var(--color-type-${type})`
           class="grid gap-2 sm:gap-2.5"
           :style="{ gridTemplateColumns: isWide ? `${stripWidth}px minmax(0, 1fr)` : 'minmax(0, 1fr)' }"
         >
-          <div class="strip on-tile" :style="{ '--tile': typeColor(boss.specialty) }">
+          <div class="strip on-tile" :class="{ 'is-tight': isTight }" :style="{ '--tile': typeColor(boss.specialty) }">
             <span class="number font-display text-ground">{{ boss.number }}</span>
             <div class="words @container">
               <h3 class="title-fit font-display sm:whitespace-nowrap" :style="{ '--em': isPhone ? wordEm(boss.label) : lineEm(boss.label) }">{{ boss.label }}</h3>
@@ -319,15 +326,35 @@ const typeColor = (type) => `var(--color-type-${type})`
   .strip .words { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.625rem; padding-block: 0.75rem; }
   .strip h3 { --max: 5.625rem; line-height: 0.8; }
   .strip .figure { align-self: flex-end; margin: 0 16px 8px 0; }
-  .facts { display: block; font-size: 1rem; line-height: 1.35; }
-  .facts > span:not(:last-child)::after { content: ', '; }
+  .facts { display: block; font-size: 1rem; line-height: 1.35; text-wrap: balance; }
+  /* two lines break after a comma, not inside "Knuckle Badge", and leave no word alone */
+  .facts > span { white-space: nowrap; }
+  .facts > span:not(:last-child)::after { content: ', '; white-space: normal; }
+
+  /* A narrow strip: everything a little closer, so that the words still stand in one line. */
+  .is-tight { column-gap: 4px; }
+  .is-tight .number { width: 96px; }
+  .is-tight .figure { margin-right: 8px; }
+  .is-tight .facts { font-size: 0.9375rem; }
+  .is-tight .bring { gap: 0.5rem; }
+  .is-tight .chips > * { padding-inline: 0.5625rem; }
+  .is-tight .is-many { gap: 0.1875rem; }
+  .is-tight .is-many > * { padding-inline: 0.3125rem; }
+  /* beside Tate & Liza four types have no room in one line: two and two, not three and one */
+  @container (width < 16.25rem) {
+    .strip .is-many { display: grid; grid-template-columns: repeat(2, auto); }
+  }
 
   /* A poster: the name on top, the figure in front of the number. */
-  .poster { position: relative; display: flex; min-height: 420px; flex-direction: column; overflow: hidden; border-radius: 8px; padding: 20px 8px 8px; }
+  .poster { position: relative; container-type: inline-size; display: flex; min-height: 420px; flex-direction: column; overflow: hidden; border-radius: 8px; padding: 20px 8px 8px; }
   .poster .words { order: -1; display: flex; flex-direction: column; gap: 0.75rem; padding-inline: 12px; }
-  .poster .bring { gap: 0.5rem; padding-left: 0.6875rem; }
+  .poster .bring { gap: 0.5rem; }
   .poster .is-many { gap: 0.1875rem; }
   .poster .is-many > * { padding-inline: 0.375rem; }
+  @container (width < 18.5rem) {
+    .poster .chips > * { padding-inline: 0.5625rem; }
+    .poster .is-many { display: grid; grid-template-columns: repeat(2, auto); }
+  }
   .poster h3 { --max: 6.5rem; line-height: 0.8; }
   .poster .number { position: absolute; top: 9.25rem; left: 16px; font-size: 11.125rem; line-height: 0.8; letter-spacing: -0.03em; }
   .poster .figure { position: relative; margin: auto 10px 12px auto; }
