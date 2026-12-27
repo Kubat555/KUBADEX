@@ -7,6 +7,7 @@
     "reset": "Reset"
   },
   "nav": {
+    "home": "All games",
     "pokedex": "Pokédex",
     "map": "Map",
     "moves": "Moves",
@@ -22,6 +23,22 @@
       "pokedex": "Dex",
       "compare": "Compare"
     }
+  },
+  "home": {
+    "title": "Time",
+    "accent": "Machine",
+    "lead": "Pick a game and the whole site becomes its Pokédex: its Pokémon, numbers, types and sprites.",
+    "continue": "Continue"
+  },
+  "shelf": {
+    "all": "All generations",
+    "allHint": "Every Pokémon and form, rules of the latest games",
+    "generation": "Generation {n}"
+  },
+  "switcher": {
+    "title": "Change game",
+    "choose": "Choose a game",
+    "chip": "{game} — change game"
   },
   "types": {
     "normal": "Normal",
@@ -50,6 +67,7 @@
     "spa": "Sp. Atk",
     "spd": "Sp. Def",
     "spe": "Speed",
+    "special": "Special",
     "total": "Total stats",
     "bst": "BST"
   },
@@ -83,6 +101,8 @@
   },
   "pokedex": {
     "found": "none found | {n} found | {n} found",
+    "count": "{n} Pokémon",
+    "inGame": "All in this game",
     "title": "Gen III",
     "accent": "Field Guide",
     "intro": "Every Pokémon of FireRed, LeafGreen, Ruby, Sapphire & Emerald — stats, abilities, evolutions, full movesets and exactly {where} in each version.",
@@ -104,13 +124,35 @@
     "sortChip": "Sort: {name}",
     "game": "Game",
     "type": "Type, up to two",
+    "gen": "Generation",
+    "genAny": "All generations",
+    "forms": "Forms",
     "removeFilter": "Remove filter: {name}",
     "empty": "Nothing matches these filters",
     "emptyHint": "Try another name or remove a filter.",
     "resetFilters": "Reset filters"
   },
+  "dex": {
+    "kalos-central": "Central Kalos",
+    "kalos-coastal": "Coastal Kalos",
+    "kalos-mountain": "Mountain Kalos",
+    "alola": "Alola",
+    "melemele": "Melemele",
+    "akala": "Akala",
+    "ulaula": "Ula’ula",
+    "poni": "Poni",
+    "galar": "Galar",
+    "isle-of-armor": "Isle of Armor",
+    "crown-tundra": "Crown Tundra",
+    "paldea": "Paldea",
+    "kitakami": "Kitakami",
+    "blueberry": "Blueberry Academy",
+    "lumiose-city": "Lumiose City",
+    "hyperspace": "Hyperspace"
+  },
   "wtp": {
     "title": "Who's that Pokémon?",
+    "range": "Generations I–III",
     "guessLabel": "Your guess",
     "placeholder": "Your guess…",
     "submit": "Go",
@@ -129,6 +171,7 @@
     "prev": "Previous: {n}",
     "next": "Next: {n}",
     "opening": "Opening entry…",
+    "normal": "Normal",
     "shiny": "Shiny",
     "spriteLabel": "Sprite",
     "spriteAlt": "{name} sprite",
@@ -140,15 +183,18 @@
     },
     "gameScope": "Game — applies to the whole page",
     "flavorFallback": "{game} has no dex entry of its own — this one is from {from}.",
+    "flavorFrom": "Text from {game}.",
     "height": "Height",
     "weight": "Weight",
     "metres": "{n} m",
     "kilograms": "{n} kg",
     "abilities": "Ability | Abilities",
+    "hidden": "hidden",
     "total": "Total",
     "sections": {
       "stats": "Base stats",
       "matchups": "Type matchups",
+      "forms": "Forms",
       "evolution": "Evolution",
       "where": "Where to find",
       "moves": "Moves",
@@ -197,7 +243,10 @@
       "genderless": "Genderless",
       "eggGroups": "Egg groups",
       "hatchSteps": "Hatch steps"
-    }
+    },
+    "soon": "Evolutions and moves are coming here later.",
+    "notInGame": "{name} is not in {game}",
+    "openNational": "Open in National"
   },
   "moves": {
     "title": "Movedex",
@@ -347,7 +396,7 @@
     "motionFull": "Full"
   },
   "footer": {
-    "text": "KUBADEX — a field guide for Pokémon FireRed · LeafGreen · Ruby · Sapphire · Emerald. Data from {source}. Pokémon © Nintendo / Creatures Inc. / GAME FREAK — fan project, not affiliated."
+    "text": "KUBADEX — a Pokédex for every main Pokémon game, from Red and Blue to Legends: Z-A. Data from {source}. Pokémon © Nintendo / Creatures Inc. / GAME FREAK — fan project, not affiliated."
   },
   "errors": {
     "notFound": "Page not found",
@@ -359,12 +408,14 @@
   },
   "search": {
     "button": "Search…",
-    "label": "Search Pokémon",
-    "placeholder": "Name or number",
-    "hint": "Type a name or a dex number: pika, #025, 25",
-    "results": "Pokémon found",
+    "label": "Search for a Pokémon or a game",
+    "placeholder": "Name, number or game",
+    "hint": "Try: pikachu, #025, mega charizard, Emerald",
+    "results": "Pokémon and games found",
     "count": "{n} result | {n} results",
     "empty": "Nothing found for “{q}”",
-    "failed": "Could not load the Pokémon list"
+    "failed": "Search could not be loaded",
+    "notHere": "not in this game",
+    "game": "Game"
   }
 }

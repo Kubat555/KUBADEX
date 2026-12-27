@@ -1,12 +1,10 @@
 <script setup>
-// Phone (< 640px): logo and RU/EN only, the menu lives in the bottom bar.
-// Wider: logo, menu, search (opens the palette), RU/EN, settings — one row, never wrapping:
-// 640–1279px shows short menu labels; 640–1023px the logo without its name and an icon-only search button; 640–767px
-// no RU/EN: the language is in Settings, behind the gear (there is no bottom bar from 640px, so the gear always stays).
+// Phone (< 640px): the logo only, the menu lives in the bottom bar.
+// Wider: logo, menu, search (opens the palette), settings (there is no bottom bar from 640px) — one row, never wrapping:
+// 640–1279px shows short menu labels; 640–1023px the logo without its name and an icon-only search button.
 import { useI18n } from 'vue-i18n'
 import { useNavLinks } from '../composables/useNavLinks'
 import Icon from './ui/Icon.vue'
-import LocaleSwitch from './LocaleSwitch.vue'
 
 const emit = defineEmits(['search'])
 
@@ -73,8 +71,6 @@ const shortcut = isApple ? '⌘K' : 'Ctrl K'
         <span class="hidden lg:inline">{{ t('search.button') }}</span>
         <kbd aria-hidden="true" class="ml-2 hidden rounded border border-line px-1.5 py-1 font-body text-xs leading-none text-dim lg:inline pointer-coarse:hidden">{{ shortcut }}</kbd>
       </button>
-
-      <LocaleSwitch class="ml-auto sm:ml-0 sm:max-md:hidden" />
 
       <RouterLink
         :to="to.settings"
