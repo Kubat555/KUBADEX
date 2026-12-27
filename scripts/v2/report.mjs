@@ -3,13 +3,11 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { loadCsv } from './csv.mjs'
 import { loadManual } from './lib/manual.mjs'
+import { findPictures } from './media/art.mjs'
 import { findSprites, loadMediaSlugs } from './media/slugs.mjs'
 import { PICTURE_DIRS } from './sources.mjs'
 
 const ZA_VGS = ['legends-za', 'mega-dimension']
-
-// A place that serves more Pokémon than this shows only their number.
-const MAX_NAMES = 20
 
 const MACHINE = 1 // `method` of a learnset row
 
@@ -17,11 +15,10 @@ const MACHINE = 1 // `method` of a learnset row
 const MAX_WAYS = 6
 
 /**
- * The text of the report. `out`: the output as check.mjs reads it; `checks`: the results; `media`: how pictures and cries
- * were found, or null; `size`: `{ index, files }`, bytes of index.json in gzip and all files of public/; `sources`: the
- * result of ensure().
+ * The text of the report. `out`: the output as check.mjs reads it; `checks`: the results; `size`: `{ index, files }`, bytes
+ * of index.json in gzip and all files of public/; `sources`: the result of ensure().
  */
-export async function buildReport({ out, checks, media, size, sources }) {
+export async function buildReport({ out, checks, size, sources }) {
   const { rows: allSpecies } = await loadCsv('pokemon_species')
   const speciesSlug = new Map(allSpecies.map((species) => [species.id, species.identifier]))
   // One cartridge for each version group: the two versions of a game evolve and teach alike.
@@ -32,7 +29,6 @@ export async function buildReport({ out, checks, media, size, sources }) {
     `PokéAPI of ${out.meta.built}. Written by the \`check\` phase, do not edit.`,
     checksSection(checks, size),
     filesSection(size),
-    media ? mediaSection(media) : '',
     '# Gaps of the sources',
     await encountersSection(context),
     textsSection(context),
@@ -40,6 +36,7 @@ export async function buildReport({ out, checks, media, size, sources }) {
     learnsetsSection(context),
     await valuesSection(context),
     await namesSection(context),
+    await picturesSection(sources),
     await spritesSection(sources),
     '# Choices of the build',
     await impossibleSection(context),
@@ -91,21 +88,6 @@ function filesSection({ files }) {
       ['Folder', 'Files', 'Size', 'Largest file'],
       [...folders.map(([folder, list]) => row(folder, list)), row('all', files)],
     ),
-  )
-}
-
-/** Where the pictures and cries come from; the Pokémon are named where they are few. */
-function mediaSection({ pairs, pictures, cries }) {
-  const rows = (found) =>
-    [...found].map(([place, list]) => {
-      const slugs = [...new Set(list.map(({ slug }) => slug))]
-      return [place, list.length, slugs.length > MAX_NAMES ? `${slugs.length} Pokémon` : slugs.join(', ')]
-    })
-  return section(
-    'Pictures and cries',
-    `${pairs} pairs of a cartridge and a Pokémon that it has.`,
-    table(['Picture from', 'Pairs', 'Pokémon'], rows(pictures)),
-    table(['Cry from', 'Pairs', 'Pokémon'], rows(cries)),
   )
 }
 
@@ -262,6 +244,22 @@ async function namesSection({ out }) {
       `types: ${listed(meta.types.filter((type) => !ru.get('types')?.[type]))}`,
       `regions: ${listed(meta.regions.filter((region) => !region.ru).map((region) => region.slug))}`,
     ]),
+  )
+}
+
+/** Pokémon whose artwork or HOME picture is made of a picture of another kind or of another form. */
+async function picturesSection({ spritesDir }) {
+  const slugs = await loadMediaSlugs()
+  const rows = []
+  for (const folder of ['art', 'home']) {
+    const { pictures } = await findPictures(folder, spritesDir, slugs)
+    for (const { slug, from } of pictures) if (from) rows.push([`${folder}/${slug}.avif`, from])
+  }
+  return section(
+    'Pictures of another kind or form',
+    'The sources have no such picture of these Pokémon. The folders are those of `sprites/pokemon`, `.` has the sprites of ' +
+      'Black and White.',
+    table(['Picture', 'Made of'], rows),
   )
 }
 

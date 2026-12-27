@@ -4,7 +4,8 @@
 //   npm run data:v2 -- --only=data,check       some phases (they always run in the order below)
 //   npm run data:v2 -- --offline               no network; fails if the source cache has gaps
 //
-// Only the `sources` phase uses the network. The others work from its cache and check it first.
+// Only the `sources` phase uses the network. The others work from its cache and check it first; `media` also reads the dexes
+// that `data` has written.
 import { parseArgs } from 'node:util'
 import { checkBuild } from './check.mjs'
 import { loadCsv } from './csv.mjs'
