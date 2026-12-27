@@ -17,6 +17,7 @@ import { timeline } from '../lib/timeline'
 import { lineEm, wordEm } from '../lib/titleSize'
 import { matchupBuckets } from '../lib/typeChart'
 import { dexNo, fmtMult, STAT_ORDER } from '../lib/utils'
+import artworkBounds from '../data/artworkBounds.json'
 import games from '../data/v2/games.json'
 import typeCharts from '../data/v2/type-charts.json'
 import porygonUrl from '../assets/shell/porygon2.webp'
@@ -223,6 +224,13 @@ const facts = computed(() => {
     [t('pokemon.category'), genus.en],
   ]
 })
+// The artwork is a square file with the drawing in the middle, from 146 of 475 px high to all of them. The page gives the place
+// to the drawing alone: its edges and its size as shares of the square, known before the picture is there.
+const drawing = computed(() => {
+  const { row } = page.value
+  const [left, top, right, bottom] = (artworkBounds[row.id] ?? artworkBounds[row.species] ?? [0, 0, 0, 0]).map((edge) => edge / 100)
+  return { '--x': left, '--y': top, '--w': 1 - left - right, '--h': 1 - top - bottom }
+})
 const brokenArt = reactive(new Set()) // slugs whose artwork did not load: the place stays, empty
 
 // --- values of the era ---
@@ -396,16 +404,17 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
                from 1280px texts, picture, stats. The last row takes what is over, so the texts of the abilities, which come
                later, move nothing. -->
           <div
-            class="mt-2 grid grid-cols-1 gap-5 sm:mt-4.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,min(25rem,50%))] sm:items-start sm:gap-x-7 sm:gap-y-3.5 lg:mt-6.5
+            class="mt-5 grid grid-cols-1 gap-5 sm:mt-4.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,min(25rem,50%))] sm:items-start sm:gap-x-7 sm:gap-y-3.5 lg:mt-6.5
               xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,23.75rem)] xl:grid-rows-[auto_1fr]
               min-[90rem]:grid-cols-[minmax(0,21.25rem)_minmax(0,1fr)_minmax(0,25rem)] min-[90rem]:gap-x-8"
           >
-            <img
-              :src="artUrl(page.row.slug)" :alt="fullNameOf(page.row)" width="475" height="475"
-              class="artwork mx-auto aspect-square w-full object-contain"
-              :class="{ invisible: brokenArt.has(page.row.slug) }"
-              @error="brokenArt.add(page.row.slug)"
-            />
+            <div class="artwork" :style="drawing">
+              <img
+                :src="artUrl(page.row.slug)" :alt="fullNameOf(page.row)" width="475" height="475"
+                :class="{ invisible: brokenArt.has(page.row.slug) }"
+                @error="brokenArt.add(page.row.slug)"
+              />
+            </div>
 
             <!-- how it looks and sounds in this game -->
             <div class="flex min-h-36 flex-wrap items-center justify-center gap-3 rounded-[10px] bg-control p-2 sm:max-lg:col-span-2 lg:col-start-2 xl:col-start-3 xl:row-start-2">
@@ -505,25 +514,47 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 </template>
 
 <style scoped>
-.kind {
-  @media (40rem <= width < 64rem) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; }
-  @media (width >= 64rem) { min-width: 18.75rem; flex: 1; padding-bottom: 0.375rem; }
-}
-.artwork {
-  max-width: 22.5rem;
-  @media (width >= 40rem) { max-width: 29.6875rem; }
-  @media (40rem <= width < 64rem) { align-self: center; }
-  @media (width >= 64rem) { grid-row: span 2; }
 /* in the middle of the window, as the 404: the header takes its height off the lower part */
 @media (width >= 64rem) {
   .absent { justify-content: center; padding-block: 3rem calc(3rem + var(--header)); }
   .absent img { inset-block: 0 var(--header); margin-block: auto; }
 }
-  @media (width >= 80rem) { grid-column: 2; grid-row: 1 / span 2; }
+.kind {
+  @media (40rem <= width < 64rem) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; }
+  @media (width >= 64rem) { min-width: 18.75rem; flex: 1; padding-bottom: 0.375rem; }
 }
+/* The box of the drawing: as large as --wide, --high and the file allow (1.2 times its 475px, as in the mock-up). The empty
+   edges of the square are cut off: they would catch the mouse over the neighbours and make a small phone scroll sideways. */
+.artwork {
+  --room: 100%;
+  --wide: 330px;
+  --high: 330px;
+  position: relative;
+  justify-self: center;
+  width: min(var(--room), var(--wide), var(--high) * var(--w) / var(--h), 570px * var(--w));
+  aspect-ratio: var(--w) / var(--h);
+  overflow: clip;
+  img {
+    position: absolute;
+    top: calc(-100% * var(--y) / var(--h));
+    left: calc(-100% * var(--x) / var(--w));
+    width: calc(100% / var(--w));
+    max-width: none;
+    height: calc(100% / var(--h));
+  }
+  @media (width >= 40rem) { --wide: 520px; --high: 340px; align-self: center; }
+  /* from here on it starts under the name; one lower than Charizard has its middle where Charizard has it, beside the stats */
+  @media (width >= 64rem) {
+    --high: 475px;
+    grid-row: span 2;
+    align-self: start;
+    margin-top: max(0px, min(var(--room), 517px) * (0.79 - var(--h) / var(--w)) / 2);
+  }
+  @media (width >= 80rem) { --room: 100% + 24px; grid-column: 2; grid-row: 1 / span 2; }
+}
+/* without abilities they are half as high as the picture beside them: in the middle of it */
+@media (width >= 80rem) { .texts:not(:has(.abilities)) { min-height: 23rem; justify-content: center; } }
 /* a line above them where they stand under something */
 @media (width < 40rem) { .abilities { padding-top: 1rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
 @media (width >= 80rem) { .abilities { padding-top: 1.375rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
 </style>
-/* without abilities they are half as high as the picture beside them: in the middle of it */
-@media (width >= 80rem) { .texts:not(:has(.abilities)) { min-height: 23rem; justify-content: center; } }
