@@ -258,7 +258,8 @@ const siblings = computed(() => [
   { key: 'pokemon.next', card: next.value, icon: 'arrow-right' },
 ])
 
-// ← / → flip between entries — not with a modifier (browser shortcuts), nor while typing, nor when a control used the key
+// ← / → flip between entries — not with a modifier (browser shortcuts), nor while typing, nor when a control used the key,
+// nor behind an open dialog
 function onArrows(e) {
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.defaultPrevented || e.isComposing) return
   const el = document.activeElement
@@ -286,6 +287,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 </script>
 
 <template>
+  if (document.querySelector('dialog[open]')) return
   <NotFoundView v-if="found === null" />
 
   <!-- the species exists, but not in this game: its shadow -->
