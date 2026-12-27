@@ -286,6 +286,7 @@ const typeColor = (type) => `var(--color-type-${type})`
 .art-bosses {
   top: -1.375rem; right: -4rem; width: 13.5rem;
   @media (width < 374px) { right: -5rem; width: 58vw; }
+  @media (width < 352px) { right: -5.625rem; }
   @media (width >= 40rem) { top: -1.25rem; right: -0.25rem; width: 15rem; }
   @media (width >= 48rem) { right: 0.25rem; width: 17rem; }
   @media (width >= 64rem) { top: -0.5rem; right: 28.25rem; width: 14.5rem; }
