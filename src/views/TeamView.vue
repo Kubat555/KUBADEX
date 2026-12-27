@@ -31,6 +31,7 @@ const { t } = useI18n()
 const team = useTeamStore()
 const isPhone = useMedia('(width < 40rem)')
 const isDesktop = useMedia('(width >= 64rem)')
+const isWide = useMedia('(width >= 80rem)')
 const isFull = useMedia('(width >= 90rem)')
 
 // ---- the members ----
@@ -79,12 +80,8 @@ async function openTab(i) {
 
 // ---- what the types say ----
 const shared = computed(() => TYPES
-  .map((type) => ({
-    type,
-    weak: members.value.filter(({ takes }) => takes[type] > 1),
-    resist: members.value.filter(({ takes }) => takes[type] < 1),
-  }))
-  .filter(({ weak, resist }) => weak.length >= 2 && weak.length > resist.length))
+  .map((type) => ({ type, weak: members.value.filter(({ takes }) => takes[type] > 1) }))
+  .filter(({ weak }) => weak.length >= 2))
 
 /** the types that no member hits super-effectively with a move of its own type */
 const notCovered = computed(() => {
@@ -93,15 +90,28 @@ const notCovered = computed(() => {
   return TYPES.filter((type) => own.every((attack) => effectiveness(attack, type) < 2))
 })
 
-// One plate has its name and its sprites in a line, two or three stand side by side. Wide ones have sprites at ×2.
-const sharedCols = computed(() => {
+// The two panels stand side by side while they are about equally high; what is higher needs the whole width.
+const areBeside = computed(() => {
   const { length } = shared.value
-  return length === 4 ? 2 : Math.min(length, 3)
+  if (!length || length > 4) return false
+  const inPlate = (isWide.value ? 2 : 1) + (length === 3 ? 0 : 1) // sprites side by side
+  const lines = Math.ceil(Math.max(...shared.value.map(({ weak }) => weak.length)) / inPlate)
+  const { length: others } = notCovered.value
+  return lines < 3 && Math.ceil(others / (others > 6 ? 3 : 2)) >= lines * (length === 4 ? 2 : 1)
 })
+/** For each of `count` plates how many are in its line: at most `max`, and no line is much shorter than another. */
+function lineSizes(count, max) {
+  const lines = Math.ceil(count / max)
+  return Array.from({ length: lines }, (_, i) => Math.ceil((count - i) / lines)).flatMap((size) => Array(size).fill(size))
+}
+const sharedLines = computed(() => lineSizes(shared.value.length, isDesktop.value && !areBeside.value ? 5 : 3))
+const otherLines = computed(() => (isDesktop.value && !areBeside.value ? lineSizes(notCovered.value.length, 6) : null))
+// One plate has its name and its sprites in a line. Wide ones have sprites at ×2.
 const spriteBox = ({ weak }) => {
-  const isLarge = sharedCols.value === 1
+  const { length } = shared.value
+  const isLarge = length === 1
     ? (isDesktop.value && weak.length === 2) || (isFull.value && weak.length === 3)
-    : isFull.value && sharedCols.value === 2 && weak.length === 2
+    : isFull.value && length === 2 && weak.length === 2
   return isLarge ? 128 : 64
 }
 
@@ -238,22 +248,22 @@ const tileText = ({ member, ok }, game) => {
           </div>
 
           <!-- what the types say; without the one the other has the whole width -->
-          <div v-if="shared.length || notCovered.length" class="grid gap-2.5 sm:gap-3.5" :class="{ 'lg:grid-cols-2': shared.length && notCovered.length }">
+          <div v-if="shared.length || notCovered.length" class="grid gap-2.5 sm:gap-3.5" :class="{ 'lg:grid-cols-2': areBeside }">
             <section v-if="shared.length" class="flex min-w-0 flex-col gap-4 rounded-[10px] bg-panel px-4 py-4.5 sm:gap-5 sm:px-6.5 sm:py-6">
               <div class="@container flex flex-col gap-2">
                 <h2 class="title-fit font-display [--max:2.375rem] sm:[--max:3rem]" :style="{ '--em': wordEm(t('team.sharedWeak')) }">{{ t('team.sharedWeak') }}</h2>
                 <p class="text-[0.90625rem] leading-[1.4] text-soft sm:text-base">{{ t('team.sharedWeakHint') }}</p>
               </div>
-              <ul class="grid flex-1 gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-2.5" :style="{ '--cols': sharedCols }">
+              <ul class="flex flex-1 flex-wrap gap-2 sm:gap-2.5">
                 <li
-                  v-for="plate in shared" :key="plate.type"
-                  class="on-tile @container flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg px-3.5 py-3"
-                  :class="sharedCols === 1 ? 'sm:px-5' : 'sm:flex-col sm:flex-nowrap sm:items-stretch sm:pt-4'"
-                  :style="{ '--tile': `var(--color-type-${plate.type})` }"
+                  v-for="(plate, i) in shared" :key="plate.type"
+                  class="team-plate on-tile @container flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg px-3.5 py-3"
+                  :class="shared.length === 1 ? 'sm:px-5' : 'sm:flex-col sm:flex-nowrap sm:items-stretch sm:pt-4'"
+                  :style="{ '--tile': `var(--color-type-${plate.type})`, '--in-line': sharedLines[i] }"
                 >
                   <h3 class="title-fit font-display [--max:2.25rem] sm:[--max:2.75rem]" :style="{ '--em': lineEm(t(`types.${plate.type}`)) }">{{ t(`types.${plate.type}`) }}</h3>
-                  <ul class="flex flex-wrap gap-x-3 gap-y-2" :class="sharedCols === 1 ? 'ml-auto justify-end' : 'max-sm:ml-auto max-sm:justify-end sm:my-auto sm:justify-evenly sm:gap-x-1'">
-                    <li v-for="member in plate.weak" :key="member.row.species" class="flex flex-col items-center gap-0.5">
+                  <ul class="flex flex-wrap gap-x-3 gap-y-2" :class="shared.length === 1 ? 'ml-auto justify-end' : 'max-sm:ml-auto max-sm:justify-end sm:my-auto sm:justify-evenly sm:gap-x-1'">
+                    <li v-for="member in plate.weak" :key="member.row.species" class="team-weak flex flex-col items-center gap-0.5" :class="`of-${plate.weak.length}`">
                       <GameSprite :set="spriteSet" :slug="member.row.slug" :box="spriteBox(plate)" />
                       <span class="sr-only">{{ nameOf(member.row) }}</span>
                       <span class="font-display" :class="spriteBox(plate) > 64 ? 'text-[2.125rem]' : 'text-[1.625rem]'">×{{ fmtMult(member.takes[plate.type]) }}</span>
@@ -271,10 +281,10 @@ const tileText = ({ member, ok }, game) => {
               <!-- the plates of the last line share its width -->
               <ul class="flex flex-1 flex-wrap gap-2 sm:gap-2.5">
                 <li
-                  v-for="type in notCovered" :key="type"
+                  v-for="(type, i) in notCovered" :key="type"
                   class="@container flex min-h-14.5 grow items-center rounded-lg px-3.5 sm:min-h-16.5 sm:px-4.5"
-                  :class="notCovered.length > 6 ? 'basis-[calc(50%-0.5rem)] sm:basis-[calc(33.3%-0.625rem)]' : 'basis-[calc(50%-0.5rem)]'"
-                  :style="{ background: `var(--color-type-${type})` }"
+                  :class="[notCovered.length > 6 ? 'basis-[calc(50%-0.5rem)] sm:basis-[calc(33.3%-0.625rem)]' : 'basis-[calc(50%-0.5rem)]', { 'team-plate': otherLines }]"
+                  :style="{ background: `var(--color-type-${type})`, '--in-line': otherLines?.[i] }"
                 >
                   <span
                     class="title-fit font-display [--max:2.125rem]"
@@ -356,5 +366,15 @@ const tileText = ({ member, ok }, game) => {
   @media (64rem <= width < 80rem) { top: -4.25rem; right: 10rem; width: 22.5rem; }
   @media (80rem <= width < 90rem) { top: -6rem; right: 13rem; width: 26.25rem; }
   @media (width >= 90rem) { top: -6.5rem; right: 17.5rem; width: 27.25rem; }
+}
+/* the plates of a line share its width; the 1px is for rounding */
+.team-plate {
+  flex: 1 1 100%;
+  @media (width >= 40rem) { flex-basis: calc((100% - (var(--in-line) - 1) * 0.625rem) / var(--in-line) - 1px); }
+}
+/* sprites that need two lines: 2 + 2, 3 + 2 and 3 + 3, never one alone below the others */
+.team-weak {
+  &.of-4 { @container (width < 292px) { flex-basis: 40%; } }
+  &.of-5, &.of-6 { @container (width < 444px) { flex-basis: 28%; } }
 }
 </style>
