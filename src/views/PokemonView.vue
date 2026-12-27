@@ -101,7 +101,7 @@ async function loadPage(row, game, dexesOfGame) {
     loadAbilityNames(),
     spriteSlot(spriteSet).hasShiny ? loadFrames(spriteSet, true).catch(() => null) : null, // the page is fine without sprites
     hasTools(game) ? loadPokemon(row.species) : null,
-    hasTools(game) ? loadMoves() : null,
+    hasTools(game) ? loadMoves(cartridge(game).vg) : null,
   ])
   return {
     game,

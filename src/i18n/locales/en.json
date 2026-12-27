@@ -58,7 +58,8 @@
     "dragon": "Dragon",
     "dark": "Dark",
     "steel": "Steel",
-    "fairy": "Fairy"
+    "fairy": "Fairy",
+    "unknown": "???"
   },
   "stats": {
     "hp": "HP",
@@ -76,6 +77,7 @@
     "machine": "TM / HM",
     "tutor": "Tutor",
     "egg": "Egg",
+    "light-ball-egg": "Light Ball Egg",
     "walk": "Grass / Cave",
     "surf": "Surfing",
     "old-rod": "Old Rod",
@@ -85,6 +87,7 @@
     "gift": "Gift",
     "gift-egg": "Gift Egg",
     "only-one": "Static",
+    "static": "Static",
     "feebas-tile-fishing": "Fishing — 6 hidden tiles",
     "seaweed": "Seaweed (dive)",
     "npc-trade": "In-game trade",
@@ -275,6 +278,8 @@
     "selectHint": "Cities, routes, caves and forests — each lists its wild Pokémon.",
     "none": "No wild encounters recorded here",
     "encounter": "Lv {lv} · {chance}%",
+    "upTo": "up to {chance}",
+    "upToArea": "up to {chance}, {area}",
     "tipHint": "Click for encounters",
     "legend": {
       "city": "City",

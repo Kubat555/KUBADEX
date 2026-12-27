@@ -53,6 +53,7 @@
   --color-type-dark: #6e6486;
   --color-type-steel: #5a8ea1;
   --color-type-fairy: #ec8fe6;
+  --color-type-unknown: #68707a; /* "???", the type of Curse before Generation V */
   /* text variants for types whose fill is < 4.5:1 on the dark background */
   --color-type-ghost-ink: #7689bd;
   --color-type-dragon-ink: #408dd1;
@@ -61,6 +62,7 @@
   --color-type-poison-ink: #b174cc;
   --color-type-steel-ink: #6495a7;
   --color-type-water-ink: #5192d6;
+  --color-type-unknown-ink: #8c949c;
 
   /* motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

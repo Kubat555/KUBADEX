@@ -18,7 +18,7 @@ import Icon from './ui/Icon.vue'
 
 const props = defineProps({
   entry: { type: Object, required: true }, // v1 file of the species
-  movedex: { type: Object, required: true }, // v1 moves
+  movedex: { type: Object, required: true }, // loadMoves() of the game
   game: { type: String, required: true },
 })
 
