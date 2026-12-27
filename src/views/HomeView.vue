@@ -42,6 +42,13 @@ const facts = computed(() => (isNational
   ? [t('home.national', { n: dexSize(game) }), t('home.nationalRules')]
   : [t('home.dex', { dex: dexLabel(game, last.defaultDex, t), n: dexSize(game) }), t('home.rules')]))
 
+// The box cover stands at the left of the artwork on a phone and at the right on wider screens. Where it would hide the face
+// of the Pokémon, it stands at the other end. A low screen cuts the artwork at the bottom, so there the cover reaches more faces.
+const hero = HERO[game]
+const phoneRight = ['pikachu', 'suicune', 'kyogre', 'giratina-origin', 'kyogre-primal', 'necrozma-dusk', 'zamazenta-crowned', 'zygarde-50'].includes(hero)
+const wideLeft = ['groudon', 'zacian-crowned'].includes(hero)
+const lowLeft = ['ho-oh', 'dialga', 'kyurem-black', 'xerneas', 'yveltal', 'groudon-primal', 'solgaleo', 'lunala', 'pikachu-starter', 'koraidon'].includes(hero)
+
 const FAN = ['red', 'emerald', 'x'] // the covers of the first visit
 
 // a picture that does not come leaves no broken frame on the poster
@@ -57,9 +64,10 @@ function showWall() {
 <template>
   <div :data-game="game" class="bg-ground">
     <section class="on-stripes relative overflow-clip">
+      <!-- the least height follows the artwork (50vw), in px like the artwork: in a lower poster the cover climbs onto the face -->
       <div
         class="poster wrap grid pt-7 sm:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] sm:items-center sm:pt-12 sm:pb-13"
-        :class="last ? 'sm:min-h-100 lg:min-h-120 xl:min-h-150 xl:pt-18 xl:pb-19' : 'pb-8'"
+        :class="last ? 'sm:min-h-[max(400px,46.875vw)] xl:min-h-[600px] xl:pt-18 xl:pb-19' : 'pb-8'"
       >
         <div class="@container relative z-1 flex flex-col items-start gap-3.5 sm:gap-4.5 lg:gap-5.5">
           <p v-if="last" class="text-base leading-normal font-semibold lg:text-[1.1875rem]">{{ t(isNational ? 'home.yourDex' : 'home.yourGame') }}</p>
@@ -91,20 +99,25 @@ function showWall() {
 
         <div v-if="last" class="relative mt-2 h-[292px] sm:static sm:m-0 sm:h-auto">
           <img
-            :src="artUrl(HERO[game])"
+            :src="artUrl(hero)"
             alt=""
             width="475"
             height="475"
             fetchpriority="high"
-            class="absolute top-[-14px] right-[-40px] size-[350px] max-w-none object-contain select-none sm:top-[max(-24px,50%-var(--size)/2)] sm:right-[max(-20px,50%-740px)] sm:size-(--size)"
-            :class="HERO[game].endsWith('-starter') ? 'sm:[--size:min(46vw,650px)]' : 'sm:[--size:min(50vw,720px)]'"
+            class="absolute top-[-14px] size-[350px] max-w-none object-contain select-none sm:top-[max(-24px,50%-var(--size)/2)] sm:right-[max(-20px,50%-740px)] sm:size-(--size)"
+            :class="[phoneRight ? 'max-sm:left-[-16px]' : 'max-sm:right-[-40px]', hero.endsWith('-starter') ? 'sm:[--size:min(46vw,650px)]' : 'sm:[--size:min(50vw,720px)]']"
             @error="hide"
           />
           <img
             v-if="!isNational"
             :src="boxUrl(game)"
             :alt="t('home.box', { name: last.name })"
-            class="absolute bottom-6 left-0 max-h-[min(44vw,168px)] max-w-[min(34vw,128px)] -rotate-5 rounded-[5px] drop-shadow-[0_12px_18px_rgb(0_0_0/0.45)] sm:right-[max(24px,50%-656px)] sm:bottom-8 sm:left-auto sm:max-h-[min(22vw,290px)] sm:max-w-[min(18vw,224px)] sm:rotate-5 sm:drop-shadow-[0_20px_28px_rgb(0_0_0/0.45)] xl:right-[max(64px,50%-656px)] xl:bottom-11"
+            class="absolute bottom-[24px] max-h-[min(44vw,168px)] max-w-[min(34vw,128px)] rounded-[5px] drop-shadow-[0_12px_18px_rgb(0_0_0/0.45)] sm:bottom-[32px] sm:max-h-[min(22vw,290px)] sm:max-w-[min(18vw,224px)] sm:drop-shadow-[0_20px_28px_rgb(0_0_0/0.45)] xl:bottom-[44px]"
+            :class="[
+              phoneRight ? 'max-sm:right-0 max-sm:rotate-5' : 'max-sm:left-0 max-sm:-rotate-5',
+              wideLeft ? 'sm:left-[calc(50%+44px)] sm:-rotate-5' : 'sm:right-[max(24px,50%-656px)] sm:rotate-5 xl:right-[max(64px,50%-656px)]',
+              { 'low-left': lowLeft },
+            ]"
             @error="hide"
           />
         </div>
@@ -141,7 +154,8 @@ function showWall() {
 <style scoped>
 /* a phone on its side: the main button is on the first screen */
 @media (width >= 640px) and (height < 500px) {
-  .poster { min-height: 0; padding-block: 1.5rem; }
+  .poster { min-height: 290px; padding-block: 1.5rem; }
   h1 { --max: 5.5rem; }
+  .low-left { right: auto; left: calc(50% + 44px); rotate: -5deg; }
 }
 </style>
