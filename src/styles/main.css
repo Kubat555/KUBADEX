@@ -174,7 +174,7 @@
 
 /* --- Surfaces ---
    Each paints its background and tells what lies on it: the colour of the text, of the focus frame, the fill of a control and
-   the dark frame of a type plate, which would be lost on a surface of its own colour. They can lie on each other. */
+   the frame of a type plate that has nearly the colour of the band (TypeBadge.vue). They can lie on each other. */
 @utility on-field {
   --control: rgb(0 0 0 / 0.28);
   --badge-ring: rgb(0 0 0 / 0.28);
@@ -192,7 +192,6 @@
 /* the colour of a type: style="--tile: var(--color-type-fire)" */
 @utility on-tile {
   --control: rgb(0 0 0 / 0.28);
-  --badge-ring: rgb(0 0 0 / 0.28);
   --ring: #fff;
   background: var(--tile);
   color: #fff;
