@@ -59,7 +59,8 @@ const platformText = ([one, other]) =>
             @click="emit('pick', slug)"
           >
             <span class="relative block">
-              <GameCover :game="slug" :class="{ 'ring-4 ring-accent': slug === current }" />
+              <!-- `label`: the name on the tile while there is no picture, it stands above the strip -->
+              <GameCover :game="slug" :class="slug === current && 'ring-4 ring-accent [&_.label]:pb-[calc(8%+1.1rem)]'" />
               <!-- the same as aria-current, for the eyes -->
               <span
                 v-if="slug === current"
