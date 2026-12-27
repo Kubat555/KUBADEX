@@ -509,6 +509,7 @@
     "full": "Remove one to add another",
     "total": "Total",
     "leads": "{name} leads",
+    "tie": "Tie",
     "col": {
       "pokemon": "Pokémon",
       "attack": "Attack"
@@ -536,7 +537,7 @@
       "resist": "Resist / immune"
     },
     "availability": "Where to find them",
-    "availabilityHint": "Caught, evolved or received in that game. Trades are not counted.",
+    "availabilityHint": "Caught, evolved or received in that game. Evolving by a trade counts, other trades do not.",
     "available": "{name} — available",
     "unavailable": "{name} — not obtainable here (trade required)",
     "lead": "Six Pokémon against every type of attack.",
