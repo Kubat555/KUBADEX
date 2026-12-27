@@ -1,6 +1,6 @@
 <script setup>
-import { reactive, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { reactive, ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   artUrl, gameCryUrl, loadAbilityEffects, loadAbilityNames, loadDex, loadEntry, loadFrames, loadLocations, loadMoves,
@@ -17,6 +17,7 @@ import { timeline } from '../lib/timeline'
 import { lineEm, wordEm } from '../lib/titleSize'
 import { matchupBuckets } from '../lib/typeChart'
 import { dexNo, fmtMult, STAT_ORDER } from '../lib/utils'
+import artworkBounds from '../data/artworkBounds.json'
 import games from '../data/v2/games.json'
 import typeCharts from '../data/v2/type-charts.json'
 import porygonUrl from '../assets/shell/porygon2.webp'
@@ -69,6 +70,27 @@ function regionalOf(species, list) {
   }
 }
 
+// --- Back and Forward between two pages of this kind ---
+// The router returns to the saved place at once, while the page before is still on screen. The page that takes its place is
+// longer or shorter, and the browser then keeps what is in view and not the number, so load() sets the place again.
+const placesLeft = new Map() // position in the history → scrollY; history.state has only that of the entries left by a link
+let entry = history.state?.position
+let isReturn = false // the navigation that load() is called for
+onBeforeRouteUpdate((to, from) => {
+  placesLeft.set(entry, window.scrollY)
+  // On Back and Forward the browser is already at the other entry, a link has not made its own yet. Another form keeps the
+  // place where the visitor is, as in the router.
+  isReturn = history.state?.position !== entry && to.path !== from.path
+})
+watch(() => route.fullPath, () => { entry = history.state?.position }, { flush: 'sync' })
+
+/** The place of the page that the visitor returns to; undefined on every other way. */
+function placeToReturn() {
+  if (!isReturn) return undefined
+  isReturn = false
+  return placesLeft.get(history.state?.position) ?? history.state?.scroll?.top
+}
+
 // What the address names: { row }, { notInGame: row }, null = no such Pokémon; undefined until the rows are loaded.
 const found = computed(() => (rows.value ? pickRow(rows.value, props.game, props.slug, props.form) : undefined))
 
@@ -76,6 +98,7 @@ async function load({ retry = false } = {}) {
   const request = ++lastRequest
   const isLatest = () => request === lastRequest
   const { game } = props
+  const top = placeToReturn()
   loading.value = true
   if (!retry) failed.value = false // a retry keeps the error screen (its button busy) until the answer comes
   preloadArt()
@@ -90,6 +113,9 @@ async function load({ retry = false } = {}) {
     page.value = next
     failed.value = false
     if (row && rulesetOf(game).abilities) loadEffects()
+    if (top === undefined) return
+    await nextTick()
+    if (isLatest()) window.scrollTo(0, top)
   } catch {
     if (isLatest()) failed.value = true
   } finally {
@@ -198,6 +224,13 @@ const facts = computed(() => {
     [t('pokemon.category'), genus.en],
   ]
 })
+// The artwork is a square file with the drawing in the middle, from 146 of 475 px high to all of them. The page gives the place
+// to the drawing alone: its edges and its size as shares of the square, known before the picture is there.
+const drawing = computed(() => {
+  const { row } = page.value
+  const [left, top, right, bottom] = (artworkBounds[row.id] ?? artworkBounds[row.species] ?? [0, 0, 0, 0]).map((edge) => edge / 100)
+  return { '--x': left, '--y': top, '--w': 1 - left - right, '--h': 1 - top - bottom }
+})
 const brokenArt = reactive(new Set()) // slugs whose artwork did not load: the place stays, empty
 
 // --- values of the era ---
@@ -258,9 +291,11 @@ const siblings = computed(() => [
   { key: 'pokemon.next', card: next.value, icon: 'arrow-right' },
 ])
 
-// ← / → flip between entries — not with a modifier (browser shortcuts), nor while typing, nor when a control used the key
+// ← / → flip between entries — not with a modifier (browser shortcuts), nor while typing, nor when a control used the key,
+// nor behind an open dialog
 function onArrows(e) {
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.defaultPrevented || e.isComposing) return
+  if (document.querySelector('dialog[open]')) return
   const el = document.activeElement
   if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
   const to = e.key === 'ArrowLeft' ? prev.value : e.key === 'ArrowRight' ? next.value : null
@@ -290,7 +325,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 
   <!-- the species exists, but not in this game: its shadow -->
   <section v-else-if="found?.notInGame" class="on-stripes overflow-clip">
-    <div class="wrap relative flex min-h-svh flex-col gap-7 pt-7 lg:pt-12">
+    <div class="absent wrap relative flex min-h-svh flex-col gap-7 pt-7">
       <div class="@container relative z-1 lg:max-w-[52%]">
         <h1
           class="title-fit font-display leading-[0.8] tracking-[-0.01em] text-balance [--max:5.5rem] sm:[--max:7.5rem] lg:[--max:9.375rem]"
@@ -302,7 +337,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
       </Btn>
       <img
         :src="artUrl(found.notInGame.slug)" alt="" width="475" height="475"
-        class="aspect-square w-full max-w-100 self-center opacity-30 brightness-0 lg:absolute lg:top-16 lg:right-8 lg:max-w-118.75 xl:right-16"
+        class="aspect-square w-full max-w-100 self-center opacity-30 brightness-0 lg:absolute lg:right-8 lg:max-w-118.75 xl:right-16"
         :class="{ invisible: brokenArt.has(found.notInGame.slug) }"
         @error="brokenArt.add(found.notInGame.slug)"
       />
@@ -313,7 +348,8 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
     <!-- HERO -->
     <section class="on-stripes" :class="{ 'flex min-h-svh flex-col': failed || !page }">
       <div class="wrap pt-2 pb-7 sm:pb-10 lg:pt-4.5 lg:pb-15" :class="{ 'flex flex-1 flex-col': failed || !page }">
-        <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="-mx-[8px] flex min-h-12 items-center justify-between gap-2">
+        <!-- over the name: its letters are higher than its line, and their invisible part would take the clicks -->
+        <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="relative z-1 -mx-[8px] flex min-h-12 items-center justify-between gap-2">
           <template v-for="{ key, card, icon } in siblings" :key="key">
             <RouterLink
               v-if="card"
@@ -368,16 +404,17 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
                from 1280px texts, picture, stats. The last row takes what is over, so the texts of the abilities, which come
                later, move nothing. -->
           <div
-            class="mt-2 grid grid-cols-1 gap-5 sm:mt-4.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,min(25rem,50%))] sm:items-start sm:gap-x-7 sm:gap-y-3.5 lg:mt-6.5
+            class="mt-5 grid grid-cols-1 gap-5 sm:mt-4.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,min(25rem,50%))] sm:items-start sm:gap-x-7 sm:gap-y-3.5 lg:mt-6.5
               xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,23.75rem)] xl:grid-rows-[auto_1fr]
               min-[90rem]:grid-cols-[minmax(0,21.25rem)_minmax(0,1fr)_minmax(0,25rem)] min-[90rem]:gap-x-8"
           >
-            <img
-              :src="artUrl(page.row.slug)" :alt="fullNameOf(page.row)" width="475" height="475"
-              class="artwork mx-auto aspect-square w-full object-contain"
-              :class="{ invisible: brokenArt.has(page.row.slug) }"
-              @error="brokenArt.add(page.row.slug)"
-            />
+            <div class="artwork" :style="drawing">
+              <img
+                :src="artUrl(page.row.slug)" :alt="fullNameOf(page.row)" width="475" height="475"
+                :class="{ invisible: brokenArt.has(page.row.slug) }"
+                @error="brokenArt.add(page.row.slug)"
+              />
+            </div>
 
             <!-- how it looks and sounds in this game -->
             <div class="flex min-h-36 flex-wrap items-center justify-center gap-3 rounded-[10px] bg-control p-2 sm:max-lg:col-span-2 lg:col-start-2 xl:col-start-3 xl:row-start-2">
@@ -397,7 +434,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
             </div>
 
             <div
-              class="flex flex-col gap-4.5 sm:max-xl:col-span-2 sm:max-xl:mt-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:gap-8
+              class="texts flex flex-col gap-4.5 sm:max-xl:col-span-2 sm:max-xl:mt-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:gap-8
                 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:gap-6"
             >
               <div class="flex flex-col gap-4.5 xl:gap-6" :class="{ 'sm:max-xl:contents': !abilities.length }">
@@ -477,17 +514,46 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 </template>
 
 <style scoped>
+/* in the middle of the window, as the 404: the header takes its height off the lower part */
+@media (width >= 64rem) {
+  .absent { justify-content: center; padding-block: 3rem calc(3rem + var(--header)); }
+  .absent img { inset-block: 0 var(--header); margin-block: auto; }
+}
 .kind {
   @media (40rem <= width < 64rem) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; }
   @media (width >= 64rem) { min-width: 18.75rem; flex: 1; padding-bottom: 0.375rem; }
 }
+/* The box of the drawing: as large as --wide, --high and the file allow (1.2 times its 475px, as in the mock-up). The empty
+   edges of the square are cut off: they would catch the mouse over the neighbours and make a small phone scroll sideways. */
 .artwork {
-  max-width: 22.5rem;
-  @media (width >= 40rem) { max-width: 29.6875rem; }
-  @media (40rem <= width < 64rem) { align-self: center; }
-  @media (width >= 64rem) { grid-row: span 2; }
-  @media (width >= 80rem) { grid-column: 2; grid-row: 1 / span 2; }
+  --room: 100%;
+  --wide: 330px;
+  --high: 330px;
+  position: relative;
+  justify-self: center;
+  width: min(var(--room), var(--wide), var(--high) * var(--w) / var(--h), 570px * var(--w));
+  aspect-ratio: var(--w) / var(--h);
+  overflow: clip;
+  img {
+    position: absolute;
+    top: calc(-100% * var(--y) / var(--h));
+    left: calc(-100% * var(--x) / var(--w));
+    width: calc(100% / var(--w));
+    max-width: none;
+    height: calc(100% / var(--h));
+  }
+  @media (width >= 40rem) { --wide: 520px; --high: 340px; align-self: center; }
+  /* from here on it starts under the name; one lower than Charizard has its middle where Charizard has it, beside the stats */
+  @media (width >= 64rem) {
+    --high: 475px;
+    grid-row: span 2;
+    align-self: start;
+    margin-top: max(0px, min(var(--room), 517px) * (0.79 - var(--h) / var(--w)) / 2);
+  }
+  @media (width >= 80rem) { --room: 100% + 24px; grid-column: 2; grid-row: 1 / span 2; }
 }
+/* without abilities they are half as high as the picture beside them: in the middle of it */
+@media (width >= 80rem) { .texts:not(:has(.abilities)) { min-height: 23rem; justify-content: center; } }
 /* a line above them where they stand under something */
 @media (width < 40rem) { .abilities { padding-top: 1rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
 @media (width >= 80rem) { .abilities { padding-top: 1.375rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
