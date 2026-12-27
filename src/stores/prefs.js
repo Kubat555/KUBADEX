@@ -45,16 +45,22 @@ export const usePrefsStore = defineStore('prefs', () => {
     version.value = game
   }
 
-  watch([version, locale, motion], () => {
-    writeJSON('prefs', { version: version.value, locale: locale.value, motion: motion.value })
+  // Only a chosen language is saved: a detected one would look like a choice on the next visit. JSON leaves `undefined` out.
+  let chosenLocale = LOCALES.includes(s.locale) ? s.locale : undefined
+  watch([version, locale, motion], (_, [, localeBefore]) => {
+    if (locale.value !== localeBefore) chosenLocale = locale.value
+    writeJSON('prefs', { version: version.value, locale: chosenLocale, motion: motion.value })
   })
 
-  // <html lang> and <html data-motion>; the attribute is absent for 'system' so only the OS setting applies.
-  watch([locale, motion], () => {
+  watch(locale, (lang) => {
+    document.documentElement.lang = lang
+  }, { immediate: true })
+
+  // <html data-motion>; the attribute is absent for 'system' so only the OS setting applies.
+  watch(motion, (setting) => {
     const root = document.documentElement
-    root.lang = locale.value
-    if (motion.value === 'system') root.removeAttribute('data-motion')
-    else root.dataset.motion = motion.value
+    if (setting === 'system') root.removeAttribute('data-motion')
+    else root.dataset.motion = setting
   }, { immediate: true })
 
   // <html data-game>: the colours of the game, see styles/games.css
