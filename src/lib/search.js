@@ -21,12 +21,11 @@ export function normalize(s) {
 // "#025", "025", "25", "no.25", "No. 25", "№25"
 const DEX_NUMBER = /^\s*(?:#|no\.?|№)?\s*(\d{1,4})\s*$/i
 
-/** The national dex number a query asks for, or null when the query is not a number. */
+/** The dex number a query asks for, or null when the query is not a number. The dexes of Unova start at 0. */
 export function parseDexNumber(q) {
   const m = DEX_NUMBER.exec(String(q ?? ''))
   if (!m) return null
-  const n = Number(m[1])
-  return n > 0 ? n : null
+  return Number(m[1])
 }
 
 /**
@@ -68,30 +67,27 @@ export function speciesLabel(p) {
   return String(p.label ?? '').replace(/\s+Normal$/, '')
 }
 
+// Everything a pokemon is found by: `names` of a v2 row (or of any other entry that has them), the fields of a v1 entry.
+const namesOf = (p) => p.names ?? [p.name, p.label, speciesLabel(p)]
+
 /** Is the typed WTP guess the pokemon? Exact match after normalize; a guess is not a fuzzy search. */
 export function isGuessCorrect(guess, p) {
   const g = normalize(guess)
-  if (!g) return false
-  return g === normalize(p.name) || g === normalize(p.label) || g === normalize(speciesLabel(p))
+  return g !== '' && namesOf(p).some((name) => normalize(name) === g)
 }
 
-const WORD_SPLIT = /[\s\-.'’]+/
+const WORD_SPLIT = /[\s\-.'’:()%]+/
+const wordsOf = (text) => String(text ?? '').split(WORD_SPLIT).map(normalize).filter(Boolean)
 
 // Search keys are built once per index array: the index is loaded once and never mutated.
 const keyCache = new WeakMap()
 
 function buildKeys(p) {
-  const species = speciesLabel(p)
-  const names = new Set([normalize(p.name), normalize(p.label), normalize(species)])
-  names.delete('')
-  const words = new Set()
-  for (const src of [p.name, p.label]) {
-    for (const w of String(src ?? '').split(WORD_SPLIT)) {
-      const k = normalize(w)
-      if (k) words.add(k)
-    }
+  const texts = namesOf(p)
+  return {
+    names: [...new Set(texts.map(normalize))].filter(Boolean),
+    words: [...new Set(texts.flatMap(wordsOf))],
   }
-  return { names: [...names], words: [...words] }
 }
 
 function getKeys(index) {
@@ -103,40 +99,46 @@ function getKeys(index) {
   return keys
 }
 
-// Lower is better: 0 dex number, 1 exact name, 2 prefix, 3 word prefix, 4 substring,
-// 5 typo (distance 1), 6 typo (distance 2). -1 = no match.
-function rankOf(p, keys, q, num, maxTypo) {
-  if (num !== null && p.id === num) return 0
-  const { names, words } = keys
+// typos allowed in a text of this length
+const typoLimit = (length) => (length >= 7 ? 2 : length >= 4 ? 1 : 0)
+
+// Lower is better: 1 exact name, 2 prefix of a name, 3 every typed word starts a word of the names, 4 part of a word,
+// 5 typo in the name (distance 1), 6 typo (distance 2), 7 every typed word starts a word or is a typo of one. -1 = no match.
+function rankOf({ names, words }, q, typed) {
   if (names.includes(q)) return 1
   if (names.some((k) => k.startsWith(q))) return 2
-  if (words.some((w) => w.startsWith(q))) return 3
-  if (names.some((k) => k.includes(q))) return 4
-  if (maxTypo > 0) {
-    let best = maxTypo + 1
-    for (const k of names) best = Math.min(best, distance(q, k, maxTypo))
-    if (best <= maxTypo) return 4 + best
-  }
-  return -1
+  if (typed.every((t) => words.some((w) => w.startsWith(t)))) return 3
+  if (words.some((w) => w.includes(q))) return 4
+  const max = typoLimit(q.length)
+  if (max === 0) return -1
+  let best = max + 1
+  for (const k of names) best = Math.min(best, distance(q, k, max))
+  if (best <= max) return 4 + best
+  if (typed.length === 1) return -1
+  const near = (t, w) => w.startsWith(t) || distance(t, w, typoLimit(t.length)) <= typoLimit(t.length)
+  return typed.every((t) => words.some((w) => near(t, w))) ? 7 : -1
 }
 
 /**
- * Pokemon from `index` ({id, name, label}) that match what the user typed, best first.
- * Ranking: dex number > exact name > prefix > word prefix > substring > typo, then by id.
+ * Entries of `index` that match what the user typed, best first: rows of the v2 data, any `{ id, names }`, or v1 entries
+ * `{ id, name, label }`.
+ * Ranking: dex number > exact name > prefix > words in any order ("alolan raichu") > part of a word > typo; at the same
+ * rank those that are `isHere`, then by id. `numberOf`: the number that a typed number is compared with.
  * Typos: 1 edit for queries of 4–6 characters, 2 edits for 7+, none for shorter ones.
+ * Pass the same array while the user types: a new one costs building the keys again.
  */
-export function searchPokemon(index, query, { limit = 8 } = {}) {
+export function searchPokemon(index, query, { limit = 8, numberOf = (p) => p.id, isHere = () => true } = {}) {
   const q = normalize(query)
   if (!q) return []
   const num = parseDexNumber(query)
-  const maxTypo = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0
+  const typed = wordsOf(query)
   const keys = getKeys(index)
 
   const hits = []
-  for (let i = 0; i < index.length; i++) {
-    const rank = rankOf(index[i], keys[i], q, num, maxTypo)
-    if (rank >= 0) hits.push({ p: index[i], rank })
-  }
-  hits.sort((a, b) => a.rank - b.rank || a.p.id - b.p.id)
+  index.forEach((p, i) => {
+    const rank = num !== null && numberOf(p) === num ? 0 : rankOf(keys[i], q, typed)
+    if (rank >= 0) hits.push({ p, rank, away: isHere(p) ? 0 : 1 })
+  })
+  hits.sort((a, b) => a.rank - b.rank || a.away - b.away || a.p.id - b.p.id)
   return hits.slice(0, limit).map((h) => h.p)
 }
