@@ -98,6 +98,15 @@ function findForm(rows, game, speciesSlug, form) {
   return forms.find((row) => row.form === form) ?? forms.find(({ isDefault }) => isDefault) ?? mainForm(forms, game)
 }
 
+/**
+ * The abilities of a Pokémon in a game, `[{ slug, slot, hidden }]`; `entry` is the file of loadEntry(). Whether the game has
+ * abilities at all is said by its ruleset.
+ */
+export function eraAbilities({ abilities, abilitiesPast }, game) {
+  const { gen } = cartridge(game)
+  return abilitiesPast?.find(({ until }) => gen <= until)?.abilities ?? abilities
+}
+
 /** The name of a regional dex of a game: its region, or `dex.<slug>` where the game has several. National has none. */
 export function dexLabel(game, dexSlug, t) {
   const { dexes, regions } = cartridge(game)

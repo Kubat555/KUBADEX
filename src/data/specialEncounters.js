@@ -1,7 +1,7 @@
 // Curated obtain-notes for pokemon with no (or incomplete) wild encounter data:
 // starters, gifts, fossils, statics and events. Keyed by national dex id.
 // Each note: { games: [version ids] | 'all', note }
-export const SPECIAL_ENCOUNTERS = {
+const SPECIAL_ENCOUNTERS = {
   1: [{ games: ['firered', 'leafgreen'], note: 'Starter — choose Bulbasaur from Prof. Oak in Pallet Town' }],
   4: [{ games: ['firered', 'leafgreen'], note: 'Starter — choose Charmander from Prof. Oak in Pallet Town' }],
   7: [{ games: ['firered', 'leafgreen'], note: 'Starter — choose Squirtle from Prof. Oak in Pallet Town' }],
@@ -53,3 +53,7 @@ export const SPECIAL_ENCOUNTERS = {
   385: [{ games: ['ruby', 'sapphire', 'emerald'], note: 'Event — bonus disc / distribution event only' }],
   386: [{ games: ['firered', 'leafgreen', 'emerald'], note: 'Event — Birth Island (AuroraTicket)' }],
 }
+
+/** The notes about a Pokémon in one game. */
+export const specialFor = (id, game) =>
+  (SPECIAL_ENCOUNTERS[id] ?? []).filter(({ games }) => games === 'all' || games.includes(game))
