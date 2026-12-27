@@ -83,7 +83,7 @@ const widest = computed(() => Math.max(...MOTIONS.map(({ label }) => lineEm(t(la
 /* The place of the picture in the band, counted from the edges of the `wrap`. */
 .art-settings {
   top: 5.5rem; right: -1.25rem; width: 7.5rem;
-  @media (width >= 23rem) { top: 1.25rem; right: -2.75rem; width: 9.25rem; }
+  @media (width >= 23rem) { top: 1.25rem; right: -3.375rem; width: 9.25rem; }
   @media (width >= 40rem) { top: 0.25rem; right: 2rem; width: 12rem; }
   @media (width >= 64rem) { top: -0.25rem; right: 3rem; width: 20rem; }
   @media (width >= 80rem) { right: 5.5rem; width: 21.75rem; }
