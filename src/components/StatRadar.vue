@@ -1,7 +1,35 @@
+<script>
+// The colours of the types are made to lie under white letters. As lines on the dark panel they are lighter: the same hue in
+// oklch, lightness 0.76, chroma ×1.6 up to 0.15 and to what a screen can show.
+const LINE = {
+  normal: '#aab1c1', fire: '#fd8f66', water: '#7db4fc', electric: '#d9aa1b', grass: '#71c971', ice: '#32c5e0',
+  fighting: '#fe879a', poison: '#d492f3', ground: '#f69742', flying: '#95acfe', psychic: '#fc85ad', bug: '#9fc049',
+  rock: '#d4ac2c', ghost: '#b69ffe', dragon: '#94adfe', dark: '#c3ac9a', steel: '#79bbd9',
+  white: '#fff', yellow: 'var(--color-accent)',
+}
+// as lines these cannot be told apart (less than 0.06 in oklab, yellow by its hue)
+const ALIKE = [
+  ['water', 'flying', 'dragon'], ['flying', 'dragon', 'ghost'], ['poison', 'ghost'], ['fighting', 'psychic'], ['fire', 'ground'],
+  ['electric', 'rock', 'yellow'], ['grass', 'bug'], ['ice', 'steel'], ['normal', 'dark'],
+]
+const FREE = ['white', 'yellow', 'water'] // with two colours taken one of them is always left
+
+/**
+ * The colour of each of up to three Pokémon, a key of LINE, no two alike: that of its first type, of the second one if an other
+ * has the first already, else white or yellow.
+ */
+export function tonesOf(rows) {
+  const tones = []
+  const isFree = (tone) => tone && !tones.some((taken) => taken === tone || ALIKE.some((group) => group.includes(tone) && group.includes(taken)))
+  rows.forEach(({ types }, i) => { if (isFree(types[0])) tones[i] = types[0] })
+  rows.forEach(({ types }, i) => { tones[i] ??= [types[1], ...FREE].find(isFree) })
+  return tones
+}
+</script>
+
 <script setup>
-// The six stats of up to three Pokémon as a figure: a line for each in the colour of its type and with a dash of its own, so
-// that two of one type differ too, and its name at one of its corners. A picture of the bars next to it, so screen readers
-// skip it, and its texts are in px like the lines.
+// The six stats of up to three Pokémon as a figure: a line for each in a colour and with a dash of its own, and its name where
+// it is ahead of the others. A picture of the bars next to it, so screen readers skip it, and its texts are in px like the lines.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { nameOf } from '../lib/names'
@@ -9,20 +37,13 @@ import { lineEm } from '../lib/titleSize'
 import { STAT_ORDER } from '../lib/utils'
 
 const props = defineProps({
-  members: { type: Array, required: true }, // [{ row, stats: { hp, atk, … } }]
+  members: { type: Array, required: true }, // [{ row, stats: { hp, atk, … }, tone }], `tone` of tonesOf()
   max: { type: Number, required: true }, // the value of the outer ring; a higher one ends there too
   small: { type: Boolean, default: false }, // for a narrow place: larger texts and thinner lines
 })
 
 const { t } = useI18n()
 
-// The colours of the types are made to lie under white letters. As lines on the dark panel they are lighter: the same hue in
-// oklch, lightness 0.76, chroma ×1.6 up to 0.15 and to what a screen can show.
-const LINE = {
-  normal: '#aab1c1', fire: '#fd8f66', water: '#7db4fc', electric: '#d9aa1b', grass: '#71c971', ice: '#32c5e0',
-  fighting: '#fe879a', poison: '#d492f3', ground: '#f69742', flying: '#95acfe', psychic: '#fc85ad', bug: '#9fc049',
-  rock: '#d4ac2c', ghost: '#b69ffe', dragon: '#94adfe', dark: '#c3ac9a', steel: '#79bbd9',
-}
 const DASHES = [null, '15 8', '1 9'] // by place: a whole line, dashes, dots
 const RINGS = [1, 0.75, 0.5, 0.25]
 
@@ -60,43 +81,60 @@ const axes = computed(() => LABELS.map((key, i) => {
     y: y + (i === 0 || i === 1 || i === 5 ? -axis * 0.62 : axis * 1.35),
     anchor: i % 3 === 0 ? 'middle' : i < 3 ? 'start' : 'end',
   }
-  return { ...label, box: boxOf({ ...label, width: t(key).length * axis * 0.6, height: axis }) }
+  const box = boxOf({ ...label, width: t(key).length * axis * 0.6, height: axis })
+  return { ...label, room: { left: box.left - 3, right: box.right + 3, top: box.top - 3, bottom: box.bottom + 3 } }
 }))
 
-const shapes = computed(() => props.members.map(({ row, stats }, i) => ({
+const shapes = computed(() => props.members.map(({ row, stats, tone }, i) => ({
   key: row.species,
   name: nameOf(row),
-  color: LINE[row.types[0]],
+  color: LINE[tone],
   dash: DASHES[i],
   dots: STAT_ORDER.map((stat, axis) => at(axis, (size.value.radius * Math.min(props.max, stats[stat])) / props.max)),
 })))
 
 // ---- where the names stand ----
-// Best at the corner where the Pokémon is furthest ahead of the others, outside of the figure (at the upper and the lower corner
-// a name lies on the lines). All places of all names are
-// tried together, because the first place of one may lie on that of another. No cost is below 0: `choose` stops early.
+// At a corner where the Pokémon is clearly ahead of all others, outside of the figure: there nobody takes the name for that of
+// another one. Who has no such corner, or no room beside it, stands in a corner of the picture next to a piece of its line. All
+// places of all names are tried together, because the first place of one may lie on that of another. No cost is below 0:
+// `choose` stops early.
 const GAP = 12
+const LEAD = 5 // points; with less the two dots are one
+const SAMPLE = 38 // two dashes
 
 function placesOf(i) {
   const { stats } = props.members[i]
   const { name, width, height } = size.value
+  const valueOf = (from, axis) => Math.min(props.max, from[STAT_ORDER[axis]])
   const others = props.members.filter((_, k) => k !== i)
   const em = lineEm(shapes.value[i].name)
-  return shapes.value[i].dots.flatMap(({ x, y }, axis) => {
-    const value = stats[STAT_ORDER[axis]]
-    const lead = value - Math.max(0, ...others.map((other) => other.stats[STAT_ORDER[axis]]))
-    return ['start', 'end'].flatMap((anchor) => [1, 0.8].map((scale) => {
-      const place = { x: x + (anchor === 'start' ? GAP : -GAP), y: y + name * scale * 0.32, anchor, size: name * scale }
-      const box = boxOf({ ...place, width: em * name * scale, height: name * scale })
-      const isInward = axis % 3 !== 0 && (axis < 3) !== (anchor === 'start')
-      const covered = axes.value.reduce((sum, label) => sum + overlap(box, label.box), 0)
+  const boxAt = (place) => boxOf({ ...place, width: em * place.size, height: place.size })
+  const beside = shapes.value[i].dots.flatMap(({ x, y }, axis) => {
+    const lead = valueOf(stats, axis) - Math.max(0, ...others.map((other) => valueOf(other.stats, axis)))
+    if (lead < LEAD) return []
+    const away = axis < 2 || axis === 5 ? 0.3 : -0.3 // from the name of the stat, which stands above or below
+    return (axis % 3 === 0 ? ['start', 'end'] : [axis < 3 ? 'start' : 'end']).flatMap((anchor) => [[1, 0], [1, away], [0.8, 0]].map(([scale, shift]) => {
+      const place = { x: x + (anchor === 'start' ? GAP : -GAP), y: y + name * (scale * 0.32 + shift), anchor, size: name * scale }
+      const box = boxAt(place)
+      const covered = axes.value.reduce((sum, label) => sum + overlap(box, label.room), 0)
         + shapes.value.flatMap(({ dots }) => dots).filter((dot) => (
           dot.x > box.left - 4 && dot.x < box.right + 4 && dot.y > box.top && dot.y < box.bottom
         )).length * 40
       const outside = box.left < 0 || box.right > width || box.top < 0 || box.bottom > height
-      return { ...place, box, cost: 255 - lead + covered + (isInward ? 60 : 0) + (axis % 3 === 0 ? 15 : 0) + (scale < 1 ? 25 : 0) + (outside ? 1e6 : 0) }
+      return { ...place, box, cost: 255 - lead + covered + (axis % 3 === 0 ? 15 : 0) + (shift ? 5 : 0) + (scale < 1 ? 25 : 0) + (outside ? 1e6 : 0) }
     }))
-  }).sort((a, b) => a.cost - b.cost)
+  })
+  const inCorner = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([right, bottom], k) => {
+    const place = {
+      x: right ? width - SAMPLE - 8 : SAMPLE + 8,
+      y: bottom ? height - name * 0.2 : name * 0.9,
+      anchor: right ? 'end' : 'start',
+      size: name,
+    }
+    const box = boxAt(place)
+    return { ...place, sample: { x: right ? width - SAMPLE : 0, y: place.y - name * 0.32 }, box, cost: 275 + k }
+  })
+  return [...beside, ...inCorner].sort((a, b) => a.cost - b.cost)
 }
 
 const names = computed(() => {
@@ -136,6 +174,13 @@ const names = computed(() => {
       />
       <circle v-for="({ x, y }, k) in shape.dots" :key="k" :cx="x" :cy="y" :r="size.dot" />
     </g>
+    <template v-for="(place, i) in names" :key="shapes[i].key">
+      <line
+        v-if="place.sample"
+        :x1="place.sample.x" :x2="place.sample.x + SAMPLE" :y1="place.sample.y" :y2="place.sample.y"
+        :stroke="shapes[i].color" :stroke-width="size.line + (i === 2 ? 1 : 0)" :stroke-linecap="i === 2 ? 'round' : 'butt'" :stroke-dasharray="shapes[i].dash"
+      />
+    </template>
     <!-- the texts have an edge in the colour of the panel: lines may run behind them -->
     <g stroke="var(--panel)" stroke-width="6" stroke-linejoin="round" paint-order="stroke">
       <text

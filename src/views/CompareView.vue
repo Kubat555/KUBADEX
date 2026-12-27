@@ -14,7 +14,7 @@ import { writeJSON } from '../lib/storage'
 import { useMedia } from '../composables/useMedia'
 import DamageTable from '../components/DamageTable.vue'
 import PokemonPicker from '../components/PokemonPicker.vue'
-import StatRadar from '../components/StatRadar.vue'
+import StatRadar, { tonesOf } from '../components/StatRadar.vue'
 import TypeBadge from '../components/TypeBadge.vue'
 import Band from '../components/ui/Band.vue'
 import Btn from '../components/ui/Btn.vue'
@@ -70,10 +70,12 @@ async function load() {
     const picked = ids.value.map(rowOf)
     const [abilityNames, ...entries] = await Promise.all([loadAbilityNames(), ...picked.map(({ slug }) => loadEntry(slug))])
     if (token !== request) return
+    const tones = tonesOf(picked)
     mons.value = picked.map((row, i) => {
       const abilities = eraAbilities(entries[i], game).map(({ slug }) => slug)
       return {
         row,
+        tone: tones[i],
         stats: Object.fromEntries(STAT_ORDER.map((stat, at) => [stat, row.stats[at]])),
         abilityNames: abilities.map((slug) => abilityNames[slug]),
         height: entries[i].height / 10, // the data count in decimetres and hectograms
@@ -90,11 +92,25 @@ async function load() {
 }
 watch([asked, () => props.game], load, { immediate: true })
 
-const setIds = (list) => router.replace({ query: list.length ? { p: list.join(',') } : {} })
+const setIds = (list) => {
+  isMoved = true
+  router.replace({ query: list.length ? { p: list.join(',') } : {} })
+}
 const add = (id) => !ids.value.includes(id) && setIds([...ids.value, id])
 const remove = (id) => setIds(ids.value.filter((x) => x !== id))
 
 const picker = ref(null)
+
+// The third pick takes the field away, a removal the button that was pressed: once the cards show it, the focus goes to the
+// place that is empty now, without one to the button of the last Pokémon.
+const grid = ref(null)
+let isMoved = false // by the visitor, not by Back or a link
+watch(mons, () => {
+  if (isMoved && document.activeElement === document.body) {
+    (grid.value?.querySelector(':scope > button') ?? [...grid.value?.querySelectorAll('.remove') ?? []].at(-1))?.focus()
+  }
+  isMoved = false
+}, { flush: 'post' })
 
 // Always three places: a Pokémon, a plate while the one that the URL names is loading, or an empty one that leads to the field.
 const places = computed(() => {
@@ -127,6 +143,16 @@ const bars = computed(() => STAT_ORDER.map((stat) => {
 }))
 
 const colorOf = ({ row }) => `var(--color-type-${row.types[0]})`
+const isLight = ({ tone }) => tone === 'white' || tone === 'yellow'
+/** The colour of the line in the figure, for all that stands beside it: the fill of a bar and what is written in it. */
+function barOf({ tone }, isQuiet = false) {
+  const light = isLight({ tone })
+  const fill = { white: '#fff', yellow: 'var(--color-accent)' }[tone] ?? `var(--color-type-${tone})`
+  return {
+    background: isQuiet ? `color-mix(in srgb, ${fill} ${light ? 60 : 48}%, var(--panel))` : fill,
+    color: light ? 'var(--color-on-light)' : null,
+  }
+}
 const spriteSet = computed(() => cartridge(props.game).spriteSet)
 </script>
 
@@ -164,7 +190,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
         <template #actions><Btn primary :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn></template>
       </EmptyState>
 
-      <div v-else class="grid grid-cols-3 gap-2 sm:gap-3.5" :aria-busy="places.some(({ isLoading }) => isLoading)">
+      <div v-else ref="grid" class="grid grid-cols-3 gap-2 sm:gap-3.5" :aria-busy="places.some(({ isLoading }) => isLoading)">
         <template v-for="({ mon, isLoading }, i) in places" :key="mon?.row.species ?? `place ${i}`">
           <article v-if="mon" class="@container relative flex min-w-0 flex-col overflow-hidden rounded-[10px] bg-panel">
             <RouterLink
@@ -192,9 +218,9 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
             </button>
 
             <div class="facts flex flex-col">
-              <p class="text-[min(0.84375rem,15cqi)] leading-[1.3] font-semibold @min-[17rem]:hidden">{{ mon.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
+              <p class="types-text leading-[1.3] font-semibold">{{ mon.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
               <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-3.5">
-                <div class="flex gap-2 @max-[17rem]:hidden">
+                <div class="types-tiles gap-2">
                   <TypeBadge v-for="type in mon.row.types" :key="type" :type="type" class="@max-[25rem]:px-2.75 @max-[25rem]:py-1.75 @max-[25rem]:text-sm" />
                 </div>
                 <p class="flex flex-col gap-1.25 @min-[10.5rem]:flex-row @min-[10.5rem]:items-baseline @min-[10.5rem]:gap-2.5">
@@ -264,10 +290,12 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
                         class="w-7.5 shrink-0 text-right font-display leading-5.5 sm:w-10"
                         :class="isAhead ? 'text-[1.5625rem] text-accent sm:text-[1.875rem]' : ['text-[1.3125rem] sm:text-2xl', isQuiet && 'text-soft']"
                       >{{ value }}</span>
-                      <span class="h-5.5 min-w-0 flex-1 overflow-hidden rounded-[4px] bg-ground">
+                      <span class="track relative h-5.5 min-w-0 flex-1 overflow-hidden rounded-[4px] bg-ground">
+                        <!-- in a white or yellow bar the name is dark: what does not fit into it goes on in white -->
+                        <span v-if="isLight(mon)" aria-hidden="true">{{ nameOf(mon.row) }}</span>
                         <span
                           class="flex h-full items-center rounded-[4px] pl-2.25 text-sm leading-none whitespace-nowrap"
-                          :style="{ width, background: isQuiet ? `color-mix(in srgb, ${colorOf(mon)} 48%, var(--panel))` : colorOf(mon) }"
+                          :style="{ width, ...barOf(mon, isQuiet) }"
                         ><span class="max-sm:hidden">{{ nameOf(mon.row) }}</span></span>
                       </span>
                     </li>
@@ -277,7 +305,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
                     v-if="mons.length > 1"
                     class="grid size-19 shrink-0 place-items-center overflow-hidden rounded-lg max-[22.4rem]:hidden"
                     :class="{ 'bg-control [--control:var(--line)]': ahead.length > 1 }"
-                    :style="ahead.length === 1 ? { background: colorOf(ahead[0]) } : null"
+                    :style="ahead.length === 1 ? barOf(ahead[0]) : null"
                   >
                     <template v-if="ahead.length === 1">
                       <GameSprite :set="spriteSet" :slug="ahead[0].row.slug" :box="64" />
@@ -303,7 +331,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
 <style>
 /* The place of the picture in the band, counted from the edges of the `wrap`. */
 .art-compare {
-  @media (width < 22.4rem) { display: none; }
+  @media (width < 23.4rem) { display: none; }
   @media (1281px <= width < 80rem) { display: none; }
   @media (1441px <= width < 90rem) { display: none; }
   @media (40rem <= width < 639px) { display: none; }
@@ -318,6 +346,21 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
 </style>
 
 <style scoped>
+.track > [aria-hidden] {
+  position: absolute; inset: 0; display: flex; align-items: center; padding-left: 0.5625rem; font-size: 0.875rem; line-height: 1; white-space: nowrap;
+  @media (width < 40rem) { display: none; }
+  & + * { position: relative; overflow: hidden; }
+}
+/* The types are tiles where two wide ones and the total fit into one line in every card, else a text: the three cards keep in step. */
+.types-text {
+  font-size: min(0.84375rem, 15cqi);
+  @container (width >= 17rem) { font-size: 1.125rem; }
+  @media (width >= 80rem) { display: none; }
+}
+.types-tiles {
+  display: none;
+  @media (width >= 80rem) { display: flex; }
+}
 /* the card of a Pokémon: narrow on a phone, wide from 17rem */
 .figure {
   height: 13.375rem; padding-inline: 0.5625rem; padding-top: 0.875rem;

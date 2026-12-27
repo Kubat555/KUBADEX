@@ -39,7 +39,14 @@ const active = ref(0)
 const wrapEl = ref(null)
 const field = ref(null)
 const alignRight = ref(false)
-defineExpose({ focus: (options) => field.value?.focus(options) })
+let opensOnFocus = true
+/** `list: false` when the page moves the focus here by itself: then the list comes with the first letter or arrow key. */
+function focus({ list = true } = {}) {
+  opensOnFocus = list
+  field.value?.focus()
+  opensOnFocus = true
+}
+defineExpose({ focus })
 
 // the page says when the data do not come; here the next focus asks again
 const load = () => loadRows().then((loaded) => { rows.value = loaded }, () => {})
@@ -64,7 +71,7 @@ function show() {
 function onFocus() {
   if (!rows.value) load()
   active.value = 0
-  show()
+  if (opensOnFocus) show()
 }
 
 function pick(row) {
