@@ -34,8 +34,8 @@ const cells = computed(() => {
   return list.map((cell, i) => ({
     ...cell,
     place: {
-      '--line': cell.col * 2 - 1, // of the grid; the way to it is on the line before
-      '--way-line': cell.col * 2 - 2,
+      '--stage-at': cell.col * 2 - 1, // the line of the grid; the way to it stands on the line before
+      '--way-at': cell.col * 2 - 2,
       '--leaf': cell.row,
       '--span': cell.span,
       // of a tile of the fan: the last line is filled too, whatever is left for it
@@ -131,11 +131,11 @@ function numberOf({ species }) {
 }
 .line > li > .stage {
   grid-column: var(--leaf) / span var(--span);
-  grid-row: var(--line);
+  grid-row: var(--stage-at);
 }
 .way {
   grid-column: var(--leaf) / span var(--span);
-  grid-row: var(--way-line);
+  grid-row: var(--way-at);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -193,7 +193,7 @@ function numberOf({ species }) {
     .line .card, .first .card { --art: 6.875rem; --max: 2.5rem; padding: 18px 20px; }
   }
   @container stage (width >= 22rem) {
-    .line .card, .first .card { --art: 8.125rem; padding: 18px 24px; }
+    .line .card, .first .card { --art: 8.125rem; padding: 18px 14px 18px 24px; } /* long names reach the edge */
   }
   @container stage (width >= 27rem) {
     .line .card, .first .card { --max: 3.5rem; }
@@ -205,11 +205,11 @@ function numberOf({ species }) {
     grid-template-columns: repeat(var(--ways), minmax(0, 1fr) var(--way)) minmax(0, 1fr);
   }
   .line > li > .stage {
-    grid-column: var(--line);
+    grid-column: var(--stage-at);
     grid-row: var(--leaf) / span var(--span);
   }
   .way {
-    grid-column: var(--way-line);
+    grid-column: var(--way-at);
     grid-row: var(--leaf) / span var(--span);
     flex-direction: column;
     padding: 0 4px;
@@ -222,6 +222,7 @@ function numberOf({ species }) {
     --art: min(100%, 12.5rem);
     flex-direction: column;
     justify-content: center;
+    padding-inline: 16px;
     text-align: center;
   }
   .line .tall .text { flex: none; }
@@ -233,6 +234,7 @@ function numberOf({ species }) {
     --art: min(100%, 15rem);
     flex-direction: column;
     justify-content: center;
+    padding-inline: 16px;
     text-align: center;
   }
   .fan .first .text { flex: none; }
