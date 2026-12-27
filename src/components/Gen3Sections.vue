@@ -1,6 +1,6 @@
 <script setup>
-// The part of a Pokémon page that only the five Gen 3 games have so far: evolution, where to find it, moves, training and
-// catching. Several roots: they are sections of the page, which spaces them and has the colours of the game.
+// The part of a Pokémon page that only the five Gen 3 games have so far: where to find it, moves, training and catching.
+// Several roots: they are sections of the page, which spaces them and has the colours of the game.
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { loadPokemon } from '../lib/api'
@@ -12,7 +12,6 @@ import { specialFor } from '../data/specialEncounters'
 import kantoMap from '../data/maps/kanto.json'
 import hoennMap from '../data/maps/hoenn.json'
 import RegionMap from './RegionMap.vue'
-import EvolutionTree from './EvolutionTree.vue'
 import MovesTable from './MovesTable.vue'
 import CatchCalculator from './CatchCalculator.vue'
 import Icon from './ui/Icon.vue'
@@ -80,14 +79,6 @@ const hints = computed(() => {
 </script>
 
 <template>
-  <!-- EVOLUTION -->
-  <section v-if="entry.evolution && (entry.evolution.evolvesTo.length || entry.evolution.id !== entry.id)" class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 160ms">
-    <h2 class="eyebrow">{{ t('pokemon.sections.evolution') }}</h2>
-    <div class="scrollbar-thin -mx-3.5 mt-0.5 -mb-2.5 overflow-x-auto p-3.5">
-      <EvolutionTree :node="entry.evolution" :current-id="entry.id" :game="game" />
-    </div>
-  </section>
-
   <!-- ENCOUNTERS -->
   <section class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 200ms">
     <div class="flex flex-wrap items-center justify-between gap-3">

@@ -7,10 +7,12 @@ import {
   loadMovesOf, loadPokemon, loadRows,
 } from '../lib/api'
 import { cartridge, hasTools, rulesetOf } from '../lib/cartridges'
+import { evolutionOf } from '../lib/evolution'
 import { dexLabel, dexList, eraAbilities, eraRows, pickRow } from '../lib/gameDex'
 import { fullNameOf, nameOf, sublineOf } from '../lib/names'
 import { pokemonPath } from '../lib/paths'
 import { spriteSlot } from '../lib/spriteSets'
+import { timeline } from '../lib/timeline'
 import { matchupBuckets } from '../lib/typeChart'
 import { dexNo, STAT_ORDER } from '../lib/utils'
 import { GAME_ORDER } from '../data/games'
@@ -19,9 +21,11 @@ import games from '../data/v2/games.json'
 import typeCharts from '../data/v2/type-charts.json'
 import TypeBadge from '../components/TypeBadge.vue'
 import StatBar from '../components/StatBar.vue'
+import EvolutionTree from '../components/EvolutionTree.vue'
 import GameTabs from '../components/GameTabs.vue'
 import Gen3Sections from '../components/Gen3Sections.vue'
 import PokeballSpinner from '../components/PokeballSpinner.vue'
+import PokemonTimeline from '../components/PokemonTimeline.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import GameSprite from '../components/ui/GameSprite.vue'
 import Icon from '../components/ui/Icon.vue'
@@ -210,6 +214,10 @@ const forms = computed(() => {
   }
   return [...byLabel.values()]
 })
+
+// --- the family and the other generations ---
+const family = computed(() => evolutionOf({ rows: rows.value, entry: page.value.entry, game: page.value.game }))
+const stops = computed(() => timeline({ rows: rows.value, ...page.value }))
 
 // --- previous / next ---
 // The cards of the grid, in the order and with the numbers of the dex that the page names; by National number where it names
@@ -429,8 +437,19 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
         </div>
       </div>
 
+      <!-- EVOLUTION -->
+      <section v-if="family" class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 160ms">
+        <h2 class="eyebrow">{{ t('pokemon.sections.evolution') }}</h2>
+        <EvolutionTree :node="family" :game="page.game" :species="page.row.species" />
+      </section>
+
       <Gen3Sections v-if="page.v1" :entry="page.v1" :movedex="page.movedex" :locations="page.locations" :game="page.game" />
-      <p v-else class="text-center text-sm text-dim">{{ t('pokemon.soon') }}</p>
+
+      <!-- with one stop it would only repeat the page -->
+      <PokemonTimeline
+        v-if="stops.length > 1"
+        :stops="stops" :name="fullNameOf(page.row)" :entry="page.entry" :rows="rows" :ability-names="page.abilityNames"
+      />
     </div>
   </div>
 </template>
