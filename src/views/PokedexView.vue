@@ -52,18 +52,18 @@ const GENERATIONS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
 
 // ---- the Pokémon in the band ----
 // It stands beside the title and the lead at every width, never under them. The artworks differ: a wide figure has much empty
-// space above it and goes up, and one that looks to the right would lose its head at the edge of a phone: there it is
-// smaller, but whole.
+// space above it and goes up, and one that would lose its face at the edge of a phone is smaller there, but whole.
 const hero = HERO[props.game]
 const isLow = [
   'charizard', 'groudon', 'groudon-primal', 'kyogre', 'kyogre-primal', 'kyurem-black', 'kyurem-white', 'lugia', 'necrozma-dawn',
   'rayquaza', 'venusaur',
 ].includes(hero)
-const looksRight = [
-  'blastoise', 'dialga', 'groudon', 'groudon-primal', 'ho-oh', 'koraidon', 'kyurem-black', 'lunala', 'miraidon', 'pikachu-starter',
-  'reshiram', 'solgaleo', 'xerneas', 'yveltal', 'zacian-crowned', 'zekrom',
+const isWhole = [
+  'arceus', 'blastoise', 'charizard', 'dialga', 'eevee-starter', 'groudon', 'groudon-primal', 'ho-oh', 'koraidon', 'kyurem-black',
+  'lunala', 'mew', 'miraidon', 'pikachu-starter', 'reshiram', 'solgaleo', 'venusaur', 'xerneas', 'yveltal', 'zacian-crowned',
+  'zekrom',
 ].includes(hero)
-const ART = `art-pokedex ${isLow ? 'is-low' : ''} ${looksRight ? 'looks-right' : ''}`
+const ART = `art-pokedex ${isLow ? 'is-low' : ''} ${isWhole ? 'is-whole' : ''}`
 
 // ---- filters ----
 // They live in the URL query (shareable, restored by Back); defaults are left out of it.
@@ -252,7 +252,7 @@ const genOptions = (label) => [
 const formsOptions = computed(() => [{ value: false, label: t('pokedex.formsHide') }, { value: true, label: t('pokedex.formsShow') }])
 
 // Everything set in the filter sheet (the search field stays in view), as removable chips under the search row
-// on a phone; their number is on the button that opens the sheet.
+// on a phone; their number is on the button that opens the sheet. The order has none while it waits for an empty field.
 const activeFilters = computed(() => {
   const { type, dex, gen, sort } = filters.value
   const chip = (key, label, off) => ({ key, label, color: null, remove: () => set(off) })
@@ -260,7 +260,7 @@ const activeFilters = computed(() => {
   if (dex !== defaultDex) list.push(chip('dex', listName(dex), { dex: defaultDex, gen: '' }))
   if (gen) list.push(chip('gen', genName(gen), { gen: '' }))
   if (withForms.value) list.push(chip('forms', t('pokedex.formsTitle'), { forms: false }))
-  if (sort !== 'id') list.push(chip('sort', t('pokedex.sortChip', { name: sortLabel(sort) }), { sort: 'id' }))
+  if (sort !== 'id' && !isSearching.value) list.push(chip('sort', t('pokedex.sortChip', { name: sortLabel(sort) }), { sort: 'id' }))
   return list
 })
 </script>
@@ -269,7 +269,7 @@ const activeFilters = computed(() => {
   <div>
     <Band :title="t('nav.pokedex')" :art="hero" :art-class="ART">
       <!-- Two lines high on a phone, also with a short text; it keeps its place until the number of all in the game is known. -->
-      <span class="block text-balance max-sm:min-h-[2.9em] max-sm:w-[min(16.75rem,calc(100vw-2rem))] sm:max-md:max-w-80" :class="{ invisible: lead.isMissing }">{{ lead.text }}</span>
+      <span class="lead block text-balance max-sm:min-h-[2.9em] max-sm:w-[min(16.75rem,calc(100vw-2rem))] sm:max-md:max-w-80" :class="{ invisible: lead.isMissing }">{{ lead.text }}</span>
       <template v-if="DEXES.length > 1 && !isPhone" #below>
         <Segmented
           :model-value="filters.dex"
@@ -451,8 +451,16 @@ const activeFilters = computed(() => {
   @media (width >= 80rem) { top: -0.5rem; right: 4rem; width: 25rem; }
   @media (width >= 90rem) { top: -1rem; right: 1.75rem; width: 29.5rem; }
 }
-.art-pokedex.looks-right {
-  @media (width < 40rem) { top: 5rem; left: max(15rem, 100% - 9.5rem); width: 9.5rem; }
+.art-pokedex.is-whole {
+  @media (width < 40rem) { top: 5.25rem; right: 0; left: auto; width: min(9.5rem, 100% - 15.25rem); }
+}
+/* with the empty space above it under the title */
+.art-pokedex.is-whole.is-low {
+  @media (22.5rem <= width < 40rem) { top: 4rem; }
+}
+/* On the narrowest phones nothing fits beside the title: every figure stands under it, small and whole. */
+.art-pokedex, .art-pokedex.is-whole {
+  @media (width < 22.5rem) { top: 5.25rem; right: 0; left: auto; width: 6.25rem; }
 }
 .art-pokedex.is-low {
   @media (width >= 40rem) { top: -1rem; }
@@ -463,6 +471,9 @@ const activeFilters = computed(() => {
 </style>
 
 <style scoped>
+/* beside the figure, not over it; 15.1rem has room for every "151 Pokémon of Mountain Kalos," */
+@media (width < 22.5rem) { .lead { width: calc(100vw - 7.25rem); } }
+@media (22.5rem <= width < 25rem) { .lead { width: 15.1rem; } }
 /* a word on a phone, with a place to press larger than itself; a button on wider screens */
 @media (width < 40rem) {
   .reset { text-decoration: underline; text-underline-offset: 4px; }

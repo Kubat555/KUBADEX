@@ -83,7 +83,8 @@ const found = computed(() => {
 })
 
 // `name` is the large line: that of a form with the species in it is enough ("Mega Garchomp"), any other form is named in the
-// line under it. A Pokémon that the game does not have opens in National, so its colour is that of its types there.
+// line under it, before the types. A Pokémon that the game does not have opens in National: there the line says so in place of
+// the types, and its colour is that of its types in National.
 const results = computed(() => found.value.map((entry) => {
   const { id, game } = entry
   if (game) {
@@ -312,10 +313,9 @@ function onKeydown(e) {
               <GameSprite v-else set="home" :slug="result.slug" :box="66" class="size-[90%]! [&>img]:size-full" />
             </span>
             <!-- nothing is cut: a long text makes the option higher -->
-            <span class="@container flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-sm leading-[1.2] font-medium sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:text-[0.9375rem]">
+            <span class="@container flex min-w-0 flex-1 flex-col gap-1.5 text-sm leading-[1.2] font-medium sm:text-[0.9375rem]">
               <span class="title-fit w-full font-display text-balance [--max:1.8125rem] sm:[--max:2.125rem]" :style="{ '--em': wordEm(result.name) }">{{ result.name }}</span>
-              <span class="sm:col-start-1">{{ result.line }}</span>
-              <span v-if="result.isAway" class="sm:col-start-2 sm:row-span-2 sm:row-start-1" :class="{ 'text-soft': i !== active }">{{ t('search.notHere') }}</span>
+              <span>{{ result.line }}<template v-if="result.isAway">, <span class="whitespace-nowrap" :class="{ 'text-soft': i !== active }">{{ t('search.notHere') }}</span></template></span>
             </span>
             <Icon name="arrow-right" :size="26" :class="{ 'max-sm:hidden sm:invisible': i !== active }" />
           </li>

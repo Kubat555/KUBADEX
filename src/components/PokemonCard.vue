@@ -29,10 +29,24 @@ const props = defineProps({
   pokemon: { type: Object, required: true }, // a row of eraRows()
   number: { type: Number, default: null }, // in the dex on screen; none for a found Pokémon that is not in it
   game: { type: String, required: true },
-  hasSubline: { type: Boolean, default: false }, // the cards of this list have a line for the form, empty for the default one
+  hasSubline: { type: Boolean, default: false }, // the cards of this list have room for a line with the form
 })
 
 const { t } = useI18n()
+
+// The title above the line says the species: "Gigantamax Rapid Strike", not "Gigantamax Rapid Strike Urshifu".
+const form = computed(() => {
+  const label = sublineOf(props.pokemon)
+  const name = ` ${nameOf(props.pokemon)}`
+  return label?.endsWith(name) ? label.slice(0, -name.length) : label
+})
+// lineEm() counts the capitals of the titles. The text font is wider: a long name by up to 1.3, half of one in semibold by 1.4.
+const lineStyle = computed(() => ({ '--em': lineEm(form.value) * 1.3 }))
+const formStyle = computed(() => {
+  const words = form.value.split(' ')
+  const line = (from, to) => lineEm(words.slice(from, to).join(' '))
+  return { '--em': Math.min(...words.map((_, i) => Math.max(line(0, i), line(i)))) * 1.4 } // broken into two lines
+})
 
 const spriteSet = computed(() => cartridge(props.game).spriteSet)
 const slot = computed(() => spriteSlot(spriteSet.value))
@@ -79,12 +93,10 @@ const fieldStyle = computed(() => ({
         class="name title-fit font-display whitespace-nowrap"
         :style="{ '--em': lineEm(nameOf(pokemon)) }"
       >{{ nameOf(pokemon) }}</p>
-      <p v-if="hasSubline" class="mt-1 h-4 truncate text-[0.8125rem]/4 text-soft">{{ sublineOf(pokemon) }}</p>
-      <!-- In a list without that line the few forms have it beside the number, or all cards would keep an empty line for them. -->
-      <p
-        v-else-if="sublineOf(pokemon)"
-        class="form font-semibold"
-      >{{ sublineOf(pokemon) }}</p>
+      <!-- A card without a form has its types right under the name, and the room of the line at its lower edge. In a list
+           without that room the few forms are named beside the number, or all cards would be higher for them. -->
+      <p v-if="form && hasSubline" class="line text-soft" :style="lineStyle">{{ form }}</p>
+      <p v-else-if="form" class="form font-semibold" :style="formStyle">{{ form }}</p>
       <!-- One line, whatever the font size: the letters shrink with the card. On the narrowest one two types need all of it. -->
       <div class="types flex justify-between gap-1.5 whitespace-nowrap">
         <span class="font-semibold">{{ pokemon.types.map((type) => t(`types.${type}`)).join(', ') }}</span>
@@ -105,11 +117,13 @@ const fieldStyle = computed(() => ({
   height: 1.5rem; line-height: 1.5rem; --max: 1.6875rem;
   @media (width >= 40rem) { height: 1.625rem; line-height: 1.625rem; --max: 1.8125rem; }
 }
+.line { margin-top: 0.25rem; height: 1rem; font-size: min(0.8125rem, 100cqi / var(--em)); line-height: 1rem; white-space: nowrap; }
+/* beside the number, which takes 4.5rem of the card; in cqi, of the card without its padding, that is less */
 .form {
   position: absolute; top: 0.5rem; right: 0.625rem; max-width: calc(100% - 4.5rem);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  text-align: right; font-size: 0.8125rem; line-height: 1.15; text-wrap: balance;
-  @media (width >= 40rem) { top: 0.6875rem; right: 0.75rem; }
+  text-align: right; font-size: min(0.8125rem, (100cqi - 3.125rem) / var(--em)); line-height: 1.15; text-wrap: balance;
+  @media (width >= 40rem) { top: 0.6875rem; right: 0.75rem; font-size: min(0.8125rem, (100cqi - 2.875rem) / var(--em)); }
 }
 .types {
   margin-top: 0.5rem; height: 1rem; font-size: min(0.8125rem, 9.4cqi); line-height: 1rem;
