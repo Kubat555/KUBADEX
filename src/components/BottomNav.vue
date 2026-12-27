@@ -72,8 +72,8 @@ watch(() => route.path, () => (isOpen.value = false))
 </template>
 
 <style scoped>
-/* Six tiles in two columns, or two under each other, that fill the screen; the sprites are as large as its height allows, in
-   whole pixels of the screen. */
+/* Six tiles in two columns, or two under each other, that fill the screen; the sprites are as large as its size allows, in whole
+   pixels of the screen. */
 .tiles {
   --max: 2.5625rem;
   --sprite: 64px;
@@ -87,6 +87,27 @@ watch(() => route.path, () => (isOpen.value = false))
   .tile { padding: 1rem 0.75rem 0.75rem; }
 }
 
-.few { --max: 4rem; --sprite: 128px; grid-template-columns: minmax(0, 1fr); }
-@media (height >= 740px) { .few { --sprite: 192px; } }
+/* Two tiles: the sprite stands under the name, in a low window (a phone with the bars of its browser) beside it, and "All
+   games" takes two lines. Porygon2 is drawn on 36 of its 64 pixels: larger than Rayquaza, without the empty edges. The limits are
+   the room for two sprites in px and for the text around them in rem: 740, 900, 620 and 360 pixels with a font of 16. */
+.few { --max: 4rem; grid-template-columns: minmax(0, 1fr); }
+.few .tile { --sprite: 192px; }
+.few li:last-child .tile { --sprite: 320px; }
+.few img { max-width: none; }
+.few li:last-child img { margin: calc(var(--sprite) * -14 / 64); }
+@media (height < calc(384px + 22.25rem)) {
+  .few { --max: min(3.5rem, 15cqi); }
+  .few .tile { flex-direction: row; }
+  .few .tile span { min-width: 0; white-space: normal; }
+  .few li:last-child .tile { --sprite: 256px; }
+  .few img { align-self: end; }
+}
+@media (height >= calc(512px + 24.25rem)) {
+  .few .tile { --sprite: 256px; }
+  .few li:last-child .tile { --sprite: 384px; }
+}
+@media (height < calc(384px + 14.75rem)) or (width < calc(192px + 10.5rem)) {
+  .few .tile { --sprite: 128px; }
+  .few li:last-child .tile { --sprite: 192px; }
+}
 </style>
