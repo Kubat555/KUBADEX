@@ -23,6 +23,8 @@ export const MANUAL_DIR = path.join(ROOT, 'scripts', 'sources', 'manual')
 // Committed Russian names and texts, also with its own SOURCES.md.
 export const RU_DIR = path.join(ROOT, 'scripts', 'sources', 'ru')
 
-// Output trees: the `data` phase owns OUT_DATA, the `media` phase owns OUT_MEDIA; each replaces its tree whole.
+// Output trees: the `data` phase owns OUT_DATA and OUT_APP (imported by the site's code), the `media` phase owns OUT_MEDIA;
+// each replaces its trees whole.
 export const OUT_DATA = path.join(ROOT, 'public', 'data', 'v2')
+export const OUT_APP = path.join(ROOT, 'src', 'data', 'v2')
 export const OUT_MEDIA = path.join(ROOT, 'public', 'media', 'v2')

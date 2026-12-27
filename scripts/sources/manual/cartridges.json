@@ -1,6 +1,9 @@
 [
   {
     "slug": "red",
+    "name": "Red",
+    "short": "R",
+    "platform": "gb",
     "vg": "red-blue",
     "gen": 1,
     "color": "#E3350D",
@@ -15,6 +18,9 @@
   },
   {
     "slug": "blue",
+    "name": "Blue",
+    "short": "B",
+    "platform": "gb",
     "vg": "red-blue",
     "gen": 1,
     "color": "#2F6BD8",
@@ -29,6 +35,9 @@
   },
   {
     "slug": "yellow",
+    "name": "Yellow",
+    "short": "Y",
+    "platform": "gb",
     "vg": "yellow",
     "gen": 1,
     "color": "#FFD733",
@@ -43,6 +52,9 @@
   },
   {
     "slug": "gold",
+    "name": "Gold",
+    "short": "G",
+    "platform": "gbc",
     "vg": "gold-silver",
     "gen": 2,
     "color": "#D4A62A",
@@ -57,6 +69,9 @@
   },
   {
     "slug": "silver",
+    "name": "Silver",
+    "short": "S",
+    "platform": "gbc",
     "vg": "gold-silver",
     "gen": 2,
     "color": "#AEB8C2",
@@ -71,6 +86,9 @@
   },
   {
     "slug": "crystal",
+    "name": "Crystal",
+    "short": "C",
+    "platform": "gbc",
     "vg": "crystal",
     "gen": 2,
     "color": "#4FD9FF",
@@ -85,6 +103,9 @@
   },
   {
     "slug": "ruby",
+    "name": "Ruby",
+    "short": "R",
+    "platform": "gba",
     "vg": "ruby-sapphire",
     "gen": 3,
     "color": "#E0344F",
@@ -99,6 +120,9 @@
   },
   {
     "slug": "sapphire",
+    "name": "Sapphire",
+    "short": "S",
+    "platform": "gba",
     "vg": "ruby-sapphire",
     "gen": 3,
     "color": "#3B6EE0",
@@ -113,6 +137,9 @@
   },
   {
     "slug": "emerald",
+    "name": "Emerald",
+    "short": "E",
+    "platform": "gba",
     "vg": "emerald",
     "gen": 3,
     "color": "#2FB86E",
@@ -127,6 +154,9 @@
   },
   {
     "slug": "firered",
+    "name": "FireRed",
+    "short": "FR",
+    "platform": "gba",
     "vg": "firered-leafgreen",
     "gen": 3,
     "color": "#FF7327",
@@ -141,6 +171,9 @@
   },
   {
     "slug": "leafgreen",
+    "name": "LeafGreen",
+    "short": "LG",
+    "platform": "gba",
     "vg": "firered-leafgreen",
     "gen": 3,
     "color": "#34C178",
@@ -155,6 +188,9 @@
   },
   {
     "slug": "diamond",
+    "name": "Diamond",
+    "short": "D",
+    "platform": "ds",
     "vg": "diamond-pearl",
     "gen": 4,
     "color": "#6E8FE0",
@@ -169,6 +205,9 @@
   },
   {
     "slug": "pearl",
+    "name": "Pearl",
+    "short": "P",
+    "platform": "ds",
     "vg": "diamond-pearl",
     "gen": 4,
     "color": "#E68DA9",
@@ -183,6 +222,9 @@
   },
   {
     "slug": "platinum",
+    "name": "Platinum",
+    "short": "PT",
+    "platform": "ds",
     "vg": "platinum",
     "gen": 4,
     "color": "#9AA5B1",
@@ -197,6 +239,9 @@
   },
   {
     "slug": "heartgold",
+    "name": "HeartGold",
+    "short": "HG",
+    "platform": "ds",
     "vg": "heartgold-soulsilver",
     "gen": 4,
     "color": "#D4A017",
@@ -211,6 +256,9 @@
   },
   {
     "slug": "soulsilver",
+    "name": "SoulSilver",
+    "short": "SS",
+    "platform": "ds",
     "vg": "heartgold-soulsilver",
     "gen": 4,
     "color": "#AFB8D9",
@@ -225,6 +273,9 @@
   },
   {
     "slug": "black",
+    "name": "Black",
+    "short": "B",
+    "platform": "ds",
     "vg": "black-white",
     "gen": 5,
     "color": "#2B2B2B",
@@ -239,6 +290,9 @@
   },
   {
     "slug": "white",
+    "name": "White",
+    "short": "W",
+    "platform": "ds",
     "vg": "black-white",
     "gen": 5,
     "color": "#E6E6E6",
@@ -253,9 +307,12 @@
   },
   {
     "slug": "black-2",
+    "name": "Black 2",
+    "short": "B2",
+    "platform": "ds",
     "vg": "black-2-white-2",
     "gen": 5,
-    "color": "#2E3B4E",
+    "color": "#2E8BCB",
     "brand": { "primary": "#2E8BCB", "secondary": "#E8572A" },
     "regions": ["unova"],
     "dexes": ["updated-unova"],
@@ -267,9 +324,12 @@
   },
   {
     "slug": "white-2",
+    "name": "White 2",
+    "short": "W2",
+    "platform": "ds",
     "vg": "black-2-white-2",
     "gen": 5,
-    "color": "#EDE6E3",
+    "color": "#E8572A",
     "brand": { "primary": "#2E8BCB", "secondary": "#E8572A" },
     "regions": ["unova"],
     "dexes": ["updated-unova"],
@@ -281,6 +341,9 @@
   },
   {
     "slug": "x",
+    "name": "X",
+    "short": "X",
+    "platform": "3ds",
     "vg": "x-y",
     "gen": 6,
     "color": "#025DA6",
@@ -295,6 +358,9 @@
   },
   {
     "slug": "y",
+    "name": "Y",
+    "short": "Y",
+    "platform": "3ds",
     "vg": "x-y",
     "gen": 6,
     "color": "#EA1A3E",
@@ -309,6 +375,9 @@
   },
   {
     "slug": "omega-ruby",
+    "name": "Omega Ruby",
+    "short": "OR",
+    "platform": "3ds",
     "vg": "omega-ruby-alpha-sapphire",
     "gen": 6,
     "color": "#AB2813",
@@ -323,6 +392,9 @@
   },
   {
     "slug": "alpha-sapphire",
+    "name": "Alpha Sapphire",
+    "short": "AS",
+    "platform": "3ds",
     "vg": "omega-ruby-alpha-sapphire",
     "gen": 6,
     "color": "#26649C",
@@ -337,6 +409,9 @@
   },
   {
     "slug": "sun",
+    "name": "Sun",
+    "short": "S",
+    "platform": "3ds",
     "vg": "sun-moon",
     "gen": 7,
     "color": "#F1912B",
@@ -351,6 +426,9 @@
   },
   {
     "slug": "moon",
+    "name": "Moon",
+    "short": "M",
+    "platform": "3ds",
     "vg": "sun-moon",
     "gen": 7,
     "color": "#5599CA",
@@ -365,6 +443,9 @@
   },
   {
     "slug": "ultra-sun",
+    "name": "Ultra Sun",
+    "short": "US",
+    "platform": "3ds",
     "vg": "ultra-sun-ultra-moon",
     "gen": 7,
     "color": "#E95B2B",
@@ -379,6 +460,9 @@
   },
   {
     "slug": "ultra-moon",
+    "name": "Ultra Moon",
+    "short": "UM",
+    "platform": "3ds",
     "vg": "ultra-sun-ultra-moon",
     "gen": 7,
     "color": "#226DB5",
@@ -393,6 +477,9 @@
   },
   {
     "slug": "lets-go-pikachu",
+    "name": "Let’s Go, Pikachu!",
+    "short": "LGP",
+    "platform": "switch",
     "vg": "lets-go-pikachu-lets-go-eevee",
     "gen": 7,
     "color": "#F5DA26",
@@ -407,6 +494,9 @@
   },
   {
     "slug": "lets-go-eevee",
+    "name": "Let’s Go, Eevee!",
+    "short": "LGE",
+    "platform": "switch",
     "vg": "lets-go-pikachu-lets-go-eevee",
     "gen": 7,
     "color": "#D4924B",
@@ -421,6 +511,9 @@
   },
   {
     "slug": "sword",
+    "name": "Sword",
+    "short": "SW",
+    "platform": "switch",
     "vg": "sword-shield",
     "gen": 8,
     "color": "#00A1E9",
@@ -435,6 +528,9 @@
   },
   {
     "slug": "shield",
+    "name": "Shield",
+    "short": "SH",
+    "platform": "switch",
     "vg": "sword-shield",
     "gen": 8,
     "color": "#BF004F",
@@ -449,6 +545,9 @@
   },
   {
     "slug": "brilliant-diamond",
+    "name": "Brilliant Diamond",
+    "short": "BD",
+    "platform": "switch",
     "vg": "brilliant-diamond-shining-pearl",
     "gen": 8,
     "color": "#44BAE5",
@@ -463,6 +562,9 @@
   },
   {
     "slug": "shining-pearl",
+    "name": "Shining Pearl",
+    "short": "SP",
+    "platform": "switch",
     "vg": "brilliant-diamond-shining-pearl",
     "gen": 8,
     "color": "#DA7D99",
@@ -477,6 +579,9 @@
   },
   {
     "slug": "legends-arceus",
+    "name": "Legends: Arceus",
+    "short": "LA",
+    "platform": "switch",
     "vg": "legends-arceus",
     "gen": 8,
     "color": "#36597B",
@@ -491,6 +596,9 @@
   },
   {
     "slug": "scarlet",
+    "name": "Scarlet",
+    "short": "S",
+    "platform": "switch",
     "vg": "scarlet-violet",
     "gen": 9,
     "color": "#F34134",
@@ -505,6 +613,9 @@
   },
   {
     "slug": "violet",
+    "name": "Violet",
+    "short": "V",
+    "platform": "switch",
     "vg": "scarlet-violet",
     "gen": 9,
     "color": "#8334B7",
@@ -519,6 +630,9 @@
   },
   {
     "slug": "legends-za",
+    "name": "Legends: Z-A",
+    "short": "ZA",
+    "platform": "switch",
     "vg": "legends-za",
     "gen": 9,
     "color": "#18B35E",

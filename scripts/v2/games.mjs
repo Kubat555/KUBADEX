@@ -1,4 +1,5 @@
-// meta.json (games, version groups, rulesets, type charts, shared indexes) and the regional dexes, dex/<pokedex>.json.
+// meta.json (games, version groups, rulesets, type charts, shared indexes), the regional dexes, dex/<pokedex>.json, and the
+// part of meta.json that the site has in its code, src/data/v2.
 import { englishTexts, loadCsv } from './csv.mjs'
 import { BuildError, log, warn } from './lib/log.mjs'
 import { loadManual, loadRu } from './lib/manual.mjs'
@@ -50,6 +51,30 @@ export async function buildMeta({ built }) {
   }
   report(meta)
   return { meta, dexFiles }
+}
+
+/**
+ * Path in src/data/v2 → content: what the site needs before it loads any data. games.json is the part of `meta` that tells
+ * the games apart, without the colours, plus `defaultForms`: species → the form that the slug of its default Pokémon ends
+ * with, `deoxys` → `normal`. type-charts.json is `meta.typeCharts`.
+ */
+export function buildAppData({ meta, pokemonBySlug }) {
+  const { dexes, regions, types, stats, rulesets } = meta
+  const withForm = [...pokemonBySlug.values()].filter((pokemon) => pokemon.isDefault && pokemon.form)
+  const games = {
+    cartridges: meta.cartridges.map(({ color, brand, ...cartridge }) => cartridge),
+    versionGroups: meta.versionGroups.map(({ slug, order, gen, ruleset, dlcOf }) => ({ slug, order, gen, ruleset, dlcOf })),
+    dexes,
+    regions,
+    types,
+    stats,
+    rulesets,
+    defaultForms: Object.fromEntries(withForm.map(({ slug, form }) => [slug.slice(0, -(form.length + 1)), form])),
+  }
+  return new Map([
+    ['games.json', games],
+    ['type-charts.json', meta.typeCharts],
+  ])
 }
 
 /** The dexes of the main series, the National one first. */
@@ -106,12 +131,16 @@ async function buildVersionGroups({ cartridges, rulesets, dexes }) {
     }))
 }
 
-/** The cartridge of all species and forms, by the rules of Scarlet/Violet; its texts go from the newest game down. */
+/**
+ * The cartridge of all species and forms, by the rules of Scarlet/Violet; its texts go from the newest game down. It has no
+ * `short`, `platform`, `color`, `brand`, `regions` and `versions`.
+ */
 function national(cartridges, versionGroups) {
   const orderOf = new Map(versionGroups.map((vg) => [vg.slug, vg.order]))
   const newestFirst = cartridges.toSorted((a, b) => orderOf.get(b.vg) - orderOf.get(a.vg))
   return {
     slug: 'national',
+    name: 'National',
     vg: 'scarlet-violet',
     gen: 9,
     dexes: ['national'],

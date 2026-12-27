@@ -42,8 +42,9 @@ const RU_FILES = {
 
 /**
  * The content of index.json: one row for each file in pokemon/, by id. `types`, `stats` and `gen` are those of the file,
- * `past` its older types and stats: `{ t: [[until, type1, type2?]], s: [[until, …stats]] }`. A cosmetic form has no row,
- * it goes with its Pokémon.
+ * `past` its other types and stats: `{ t: [[until, type1, type2?]], s: [[until, …stats]], v: [[order, …stats]] }`. `t` and
+ * `s` are the older ones, `v` those of single version groups, `statsBy` of the file; `v` goes before `s`. A cosmetic form
+ * has no row, it goes with its Pokémon.
  *
  * `avail` tells the games that have the Pokémon: the sum of 2 ** (order − 1) of their version groups. Read a bit by
  * division, `Math.floor(avail / 2 ** (order - 1)) % 2`. The bits of version groups without learnsets are 0: a DLC counts as
@@ -51,15 +52,17 @@ const RU_FILES = {
  */
 export async function buildIndex({ meta, dexFiles, learnersByVg, pokemonBySlug }) {
   const vgs = meta.versionGroups.filter((vg) => learnersByVg.has(vg.slug))
+  const orderOf = new Map(meta.versionGroups.map((vg) => [vg.slug, vg.order]))
   const otherForms = await loadOtherForms(pokemonBySlug)
   const pokemonIn = await loadAvailability({ vgs, dexFiles, learnersByVg, pokemonBySlug, otherForms })
 
   const rows = [...pokemonBySlug.values()].map((pokemon) => {
-    const { id, slug, species, form, types, typesPast, stats, statsPast, gen } = pokemon
+    const { id, slug, species, form, types, typesPast, stats, statsPast, statsBy, gen } = pokemon
     const avail = vgs.filter((vg) => pokemonIn.get(vg.slug).has(id)).reduce((sum, vg) => sum + 2 ** (vg.order - 1), 0)
-    const past = (typesPast || statsPast) && {
+    const past = (typesPast || statsPast || statsBy) && {
       t: typesPast?.map((era) => [era.until, ...era.types]),
       s: statsPast?.map((era) => [era.until, ...era.stats]),
+      v: statsBy?.flatMap((own) => own.vgs.map((vg) => [orderOf.get(vg), ...own.stats])),
     }
     return [id, slug, species, form, types, stats, gen, avail, past]
   })

@@ -1,4 +1,4 @@
-// Data and media build v2: pinned sources → public/data/v2 and public/media/v2.
+// Data and media build v2: pinned sources → public/data/v2, src/data/v2 and public/media/v2.
 //
 //   npm run data:v2                            all phases
 //   npm run data:v2 -- --only=data,check       some phases (they always run in the order below)
@@ -9,10 +9,10 @@ import { parseArgs } from 'node:util'
 import { checkBuild } from './check.mjs'
 import { loadCsv } from './csv.mjs'
 import { buildEncounters } from './encounters.mjs'
-import { buildMeta } from './games.mjs'
+import { buildAppData, buildMeta } from './games.mjs'
 import { buildIndex, buildRussianTexts, buildTexts } from './index.mjs'
 import { BuildError, log, phase } from './lib/log.mjs'
-import { OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
+import { OUT_APP, OUT_DATA, OUT_MEDIA } from './lib/paths.mjs'
 import { recoverTree, writeTree } from './lib/write.mjs'
 import { buildMedia } from './media/manifest.mjs'
 import { buildMoves } from './moves.mjs'
@@ -29,7 +29,7 @@ const PHASES = {
 
 async function main() {
   const { only, offline } = readFlags()
-  for (const dir of [OUT_DATA, OUT_MEDIA]) await recoverTree(dir)
+  for (const dir of [OUT_DATA, OUT_APP, OUT_MEDIA]) await recoverTree(dir)
 
   let sources
   for (const name of only) {
@@ -65,7 +65,7 @@ async function reportSources({ showdown, built }) {
   log('  ffmpeg: found, with libmp3lame')
 }
 
-/** Builds every part of public/data/v2, then replaces the tree. */
+/** Builds every part of public/data/v2 and src/data/v2, then replaces the trees. */
 async function buildData(sources) {
   const { meta, dexFiles } = await buildMeta(sources)
   const { movesByVg, learnersByVg, movesEn, effectsEn } = await buildMoves({ ...sources, meta, dexFiles })
@@ -88,6 +88,7 @@ async function buildData(sources) {
       ...(await buildRussianTexts()),
     ]),
   )
+  await writeTree(OUT_APP, buildAppData({ meta, pokemonBySlug }))
 }
 
 /** Map of name → content as entries for writeTree: `<dir>/<name>.json`. */

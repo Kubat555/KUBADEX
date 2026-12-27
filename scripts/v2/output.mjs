@@ -1,19 +1,18 @@
-// Reads the finished public/data/v2 back from the disk, for the checks (check.mjs) and the report (report.mjs).
+// Reads the finished public/data/v2 and src/data/v2 back from the disk, for the checks (check.mjs) and the report
+// (report.mjs).
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { evolutionsIn } from './evolution.mjs'
 import { listFiles } from './lib/files.mjs'
 import { BuildError } from './lib/log.mjs'
-import { OUT_DATA } from './lib/paths.mjs'
+import { OUT_APP, OUT_DATA, ROOT } from './lib/paths.mjs'
 
 const STATS_GEN1 = ['hp', 'atk', 'def', 'special', 'spe']
 
-/** The content of the data tree by folder, and the questions that the checks and the report ask about it. */
+/** The content of the data trees by folder, and the questions that the checks and the report ask about it. */
 export async function loadOutput() {
-  const files = await listFiles(OUT_DATA)
-  if (!files.length) throw new BuildError('There is no public/data/v2. Build it first: npm run data:v2 -- --only=data')
-  const json = new Map()
-  for (const { file } of files) json.set(file, JSON.parse(await fs.readFile(path.join(OUT_DATA, file), 'utf8')))
+  const json = await readTree(OUT_DATA)
+  const app = await readTree(OUT_APP)
   // Name without ".json" → content, for the files directly in a folder.
   const folder = (dir) =>
     new Map([...json].filter(([file]) => path.dirname(file) === dir).map(([file, data]) => [path.basename(file, '.json'), data]))
@@ -38,6 +37,7 @@ export async function loadOutput() {
 
   return {
     meta,
+    games: app.get('games.json'),
     index,
     pokemon,
     defaultOf,
@@ -62,6 +62,17 @@ export async function loadOutput() {
     /** `{ types, abilities, hiddenAbility, hp, atk, … }` of a Pokémon in one game, by name; the hidden one is in both. */
     pokemonIn: (slug, vg) => pokemon.has(slug) && valuesInEra(pokemon.get(slug), vgBySlug.get(vg), meta),
   }
+}
+
+/** Path in the tree → content. */
+async function readTree(dir) {
+  const files = await listFiles(dir)
+  if (!files.length) {
+    throw new BuildError(`There is no ${path.relative(ROOT, dir)}. Build it first: npm run data:v2 -- --only=data`)
+  }
+  const json = new Map()
+  for (const { file } of files) json.set(file, JSON.parse(await fs.readFile(path.join(dir, file), 'utf8')))
+  return json
 }
 
 /** Content of moves/<vg>.json → Map of slug → the values by name. */

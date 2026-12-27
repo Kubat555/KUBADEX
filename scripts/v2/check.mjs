@@ -1,5 +1,5 @@
-// The `check` phase: compares the finished public/data/v2 and public/media/v2 with what is known about the games. The
-// expected numbers belong to the pins in sources.mjs: with other pins some of them have to change too.
+// The `check` phase: compares the finished public/data/v2, src/data/v2 and public/media/v2 with what is known about the
+// games. The expected numbers belong to the pins in sources.mjs: with other pins some of them have to change too.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -234,7 +234,7 @@ async function checkCounts(checks, { index, pokemon, dex, defaultOf }) {
 }
 
 /** Every game of PokéAPI is in the selector, a DLC of such a game, or left out on purpose. */
-async function checkCatalogue(checks, { meta }) {
+async function checkCatalogue(checks, { meta, games }) {
   const { rows: vgs, byId } = await loadCsv('version_groups')
   const { rows: versions } = await loadCsv('versions')
   checks.equal('version groups in PokéAPI', vgs.length, 32)
@@ -250,6 +250,10 @@ async function checkCatalogue(checks, { meta }) {
   const listed = cartridges.flatMap((cartridge) => cartridge.versions)
   const expected = versions.filter((version) => !LEFT_OUT.includes(byId.get(version.version_group_id).identifier))
   checks.same('versions of the cartridges', listed, expected.map((version) => version.identifier))
+
+  const slugsOf = (list) => list.map((cartridge) => cartridge.slug)
+  checks.equal('cartridges in src/data/v2/games.json', slugsOf(games.cartridges), slugsOf(meta.cartridges))
+  checks.none('cartridges without a name in games.json', slugsOf(games.cartridges.filter((cartridge) => !cartridge.name)))
 
   const sets = new Set(meta.cartridges.map((cartridge) => cartridge.spriteSet))
   checks.same('sprite sets of the cartridges and in sources.mjs', [...sets], Object.keys(SPRITE_SETS))
@@ -334,7 +338,7 @@ async function checkTypeCharts(checks, { meta }) {
 // --- the manual tables are applied ---
 
 async function checkCorrections(checks, out) {
-  const { moves, orderOf, isIn, pokemonIn } = out
+  const { index, moves, pokemon, orderOf, isIn, pokemonIn } = out
   await checkVgNames(checks, out)
 
   const changes = await loadManual('move-changes')
@@ -354,14 +358,18 @@ async function checkCorrections(checks, out) {
   // The other rows of the table are in POKEMON_SAMPLES.
   const variants = (await loadManual('stat-fixes')).filter((fix) => fix.statsBy)
   checks.equal('Pokémon with other stats in Legends: Z-A', variants.length, 5)
-  for (const { pokemon, statsBy } of variants) {
-    for (const vg of statsBy.vgs) checkValues(checks, `${pokemon} in ${vg}`, pokemonIn(pokemon, vg), statsBy.stats)
+  for (const { pokemon: slug, statsBy } of variants) {
+    for (const vg of statsBy.vgs) checkValues(checks, `${slug} in ${vg}`, pokemonIn(slug, vg), statsBy.stats)
   }
+  // The grid has only the index, the page of a Pokémon its file: both must show the same.
+  const inFile = ({ statsBy = [] }) => statsBy.flatMap(({ vgs, stats }) => vgs.map((vg) => [orderOf(vg), ...stats]))
+  const differing = index.filter(({ slug, past }) => !isDeepStrictEqual(past?.v ?? [], inFile(pokemon.get(slug) ?? {})))
+  checks.none('`past.v` in index.json is not `statsBy` of the file', differing.map((row) => row.slug))
 
   const megas = Object.entries(await loadManual('megas-za'))
   const from = (source) => megas.filter(([, value]) => value === source).length
   checks.equal('new Megas of Legends: Z-A and of Mega Dimension', [from('za'), from('md')], [26, 23])
-  const rowOf = new Map(out.index.map((row) => [row.slug, row]))
+  const rowOf = new Map(index.map((row) => [row.slug, row]))
   for (const [slug, source] of megas) {
     const bits = ['legends-za', 'mega-dimension'].map((vg) => rowOf.has(slug) && isIn(rowOf.get(slug), vg))
     checks.equal(`${slug} in Legends: Z-A and in Mega Dimension`, bits, [source === 'za', source === 'md'])
