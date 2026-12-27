@@ -29,3 +29,9 @@ export function wayAt(method, place) {
   if (method === 'walk' && isCave(place)) return { icon: 'cave', key: 'methods.cave' }
   return { icon: ICONS[method], key: `methods.${method === 'walk' ? 'grass' : method}` }
 }
+
+// It is there once, and then for certain: "100%" would only look like a chance.
+const ONCE = ['static', 'gift', 'gift-egg', 'npc-trade', 'devon-scope', 'pokeflute', 'wailmer-pail']
+
+/** Does the chance of this way tell anything? That of the roaming ones does: they are not always on the route. */
+export const hasChance = (method) => !ONCE.includes(method)

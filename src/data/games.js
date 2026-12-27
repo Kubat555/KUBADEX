@@ -14,18 +14,3 @@ export const VERSION_GROUPS = {
   emerald: { label: 'Emerald' },
   'firered-leafgreen': { label: 'FireRed / LeafGreen' },
 }
-
-// Encounter method -> icon name for <Icon :name>. A method without an entry shows no icon.
-export const METHOD_ICON_NAMES = {
-  walk: 'grass',
-  surf: 'wave',
-  'old-rod': 'rod',
-  'good-rod': 'rod',
-  'super-rod': 'rod',
-  'rock-smash': 'rock',
-  gift: 'gift',
-  'gift-egg': 'egg',
-  static: 'star',
-  'feebas-tile-fishing': 'rod',
-  seaweed: 'wave',
-}

@@ -9,7 +9,7 @@ import GameCover from './GameCover.vue'
 
 defineProps({
   game: { type: String, required: true },
-  /** games that have data: the covers of the others are dimmed, but can be chosen too */
+  /** the covers of the games that are not among these are dimmed, but can be chosen too */
   active: { type: Array, default: null },
 })
 
