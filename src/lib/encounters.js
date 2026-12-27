@@ -111,6 +111,9 @@ export function atPlace(file, slugs) {
 /**
  * Where a Pokémon is in a game: `[{ slug, label, region, onMap, methods: [{ method, many, min, max, chance, area }] }]`, one
  * entry for each place of the map; a location that is not one of `places` stands for itself.
+ *
+ * `many`: the chance is not the same in all areas of the place (an area without the Pokémon counts as 0 %), so it is that of the
+ * best one, `area`. The levels are always those of all areas.
  */
 export function placesOf(file, id, places) {
   const placeOf = placeByLocation(places)
@@ -122,13 +125,25 @@ export function placesOf(file, id, places) {
     const slug = place?.slug ?? area.location
     if (!found.has(slug)) found.set(slug, { place: place ?? { slug, label: area.en }, region: area.region, onMap: Boolean(place) })
   }
-  return [...found.values()].map(({ place, region, onMap }) => ({
-    slug: place.slug,
-    label: place.label,
-    region,
-    onMap,
-    methods: atPlace(file, locationsOf(place)).flatMap(({ method, many, mons }) =>
-      mons.filter((mon) => mon.id === id).map(({ min, max, chance, area }) => ({ method, many, min, max, chance, area })),
-    ),
-  }))
+  return [...found.values()].map(({ place, region, onMap }) => {
+    const slugs = locationsOf(place)
+    return {
+      slug: place.slug,
+      label: place.label,
+      region,
+      onMap,
+      methods: atPlace(file, slugs).flatMap(({ method, mons }) =>
+        mons.filter((mon) => mon.id === id).map(({ min, max, chance, area }) => ({
+          method, many: chanceDiffers(file, slugs, method, id), min, max, chance, area,
+        })),
+      ),
+    }
+  })
+}
+
+/** Whether a Pokémon is more common in one area of a place than in another, by a method that can be repeated. */
+function chanceDiffers(file, slugs, method, id) {
+  if (!REPEATABLE_METHODS.includes(method)) return false
+  const tables = byArea(file).filter((table) => table.method === method && slugs.includes(table.area.location))
+  return new Set(tables.map(({ mons }) => mons.find((mon) => mon.id === id)?.chance ?? 0)).size > 1
 }

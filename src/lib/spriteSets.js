@@ -32,11 +32,11 @@ const isDense = () => window.devicePixelRatio >= 2
 const dense = ref(isDense())
 window.addEventListener('resize', () => { dense.value = isDense() })
 
-const BOX_SCALES = [3, 2, 1.5, 1]
+const BOX_SCALES = [4, 3, 2, 1.5, 1]
 
 /**
  * How large a sprite of the set can be in a square of `box` CSS px: `scale` of the pixels of the set (a render: of its slot),
- * `width` and `height` of the whole canvas in it. Pixel art gets the largest of ×3, ×2, ×1.5 (only on a dense screen, see
+ * `width` and `height` of the whole canvas in it. Pixel art gets the largest of ×4, ×3, ×2, ×1.5 (only on a dense screen, see
  * above) and ×1 that fits; a canvas larger than the box stays at ×1. Reactive, like `spriteSlot`.
  */
 export function spriteFit(set, box) {

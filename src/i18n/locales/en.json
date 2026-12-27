@@ -278,12 +278,18 @@
     "where": {
       "notWild": "Not found in the wild in {game}.",
       "evolve": "Evolves from {name}, which can be obtained in {game}.",
-      "trade": "Trade it in from a version where it or a pre-evolution can be obtained:",
+      "trade": "Trade it in from a game where it or a pre-evolution can be obtained.",
       "none": "Neither it nor its pre-evolutions appear in the wild in any of the five games. It comes from breeding, an in-game trade or an event.",
       "special": "Special",
       "level": "Lv {lv}",
       "offMap": "Places outside the {map} town map are only in the list.",
-      "title": "Not in the wild"
+      "title": "Not in the wild",
+      "then": "{first}, then {next}",
+      "places": "{n} place in {game} | {n} places in {game}",
+      "upTo": "up to",
+      "best": "Best chance: {area}",
+      "mainArea": "main area",
+      "offMapOnly": "Not on the town map of {map}."
     },
     "moves": {
       "empty": "No {method} moves in {game}.",
