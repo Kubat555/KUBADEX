@@ -1,15 +1,21 @@
 <script setup>
-// Global search (Ctrl/⌘+K, "/", the search buttons): a modal <dialog> with an ARIA 1.2 combobox.
+// Global search (Ctrl/⌘+K, "/", the search buttons): a modal <dialog> with an ARIA 1.2 combobox. One list of every Pokémon
+// and form and of all games. A Pokémon opens in the current game, or in National if that game does not have it; a game
+// becomes the player's game.
 // Focus stays in the field; ↑/↓ move the active option (aria-activedescendant), Enter opens it, Esc closes.
 // Phone: full screen. Wider: a panel near the top; a click outside it closes. The parent owns `open`.
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { loadIndex, spriteUrl } from '../lib/api'
+import { loadRows } from '../lib/api'
+import { CARTRIDGES } from '../lib/cartridges'
+import { dexList, eraRows } from '../lib/gameDex'
+import { nameOf, sublineOf } from '../lib/names'
+import { pokemonPath } from '../lib/paths'
 import { searchPokemon } from '../lib/search'
 import { dexNo } from '../lib/utils'
+import { usePrefsStore } from '../stores/prefs'
 import Icon from './ui/Icon.vue'
-import SpriteImg from './ui/SpriteImg.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -18,6 +24,7 @@ const emit = defineEmits(['close'])
 
 const { t } = useI18n()
 const router = useRouter()
+const prefs = usePrefsStore()
 const listId = useId()
 const optionId = (i) => `${listId}-${i}`
 
@@ -25,11 +32,60 @@ const dialog = ref(null)
 const input = ref(null)
 const query = ref('')
 const active = ref(0)
-const index = ref(null) // the pokemon index, loaded on the first open
+const rows = shallowRef(null) // of loadRows(), loaded on the first open
 const failed = ref(false)
 let returnFocus = null
 
-const results = computed(() => (index.value ? searchPokemon(index.value, query.value) : []))
+const LIMIT = 8
+const GAME_PLACES = 2 // kept for games in a list full of Pokémon, or "z-a" would show Zapdos and seven more
+const HOME = `${import.meta.env.BASE_URL}media/v2/home/`
+
+const GAMES = CARTRIDGES.map(({ slug, name, short = '' }, i) => ({
+  id: 1e6 + i, // behind every Pokémon that matches as well
+  game: slug,
+  name,
+  names: short.length > 1 ? [slug, name, short] : [slug, name], // one letter is the code of several games
+}))
+// one array for the whole tab: the search builds its keys once for each array
+const entries = computed(() => [...rows.value, ...GAMES])
+
+// the Pokémon of the current game by id, with the types they have in it, and which of them are on its cards
+const inGame = computed(() => {
+  const list = eraRows(rows.value, prefs.current)
+  const cards = dexList(list, prefs.current, null).map(({ row }) => row.id)
+  return { byId: new Map(list.map((row) => [row.id, row])), cards: new Set(cards) }
+})
+
+const found = computed(() => {
+  if (!rows.value) return []
+  const { byId, cards } = inGame.value
+  const hits = searchPokemon(entries.value, query.value, {
+    limit: Infinity,
+    numberOf: ({ species }) => species,
+    isHere: ({ id, game }) => !!game || byId.has(id),
+    // the form on the card before the other forms: "deoxys" in LeafGreen is the Defense Forme
+    orderOf: ({ id, species }) => (cards.has(id) ? species : 1e5 + id),
+  })
+  const games = hits.filter(({ game }) => game)
+  const pokemon = hits.filter(({ game }) => !game).slice(0, LIMIT - Math.min(games.length, GAME_PLACES))
+  const shown = new Set([...pokemon, ...games.slice(0, LIMIT - pokemon.length)])
+  return hits.filter((hit) => shown.has(hit))
+})
+
+const results = computed(() => found.value.map((entry) => {
+  const { id, game } = entry
+  if (game) return { id, game, name: entry.name, line: t('search.game'), path: `/${game}/pokedex` }
+  const here = inGame.value.byId.get(id)
+  return {
+    id,
+    picture: `${HOME}${entry.slug}.avif`,
+    number: dexNo(entry.species),
+    name: nameOf(entry),
+    line: [sublineOf(entry), ...(here?.types ?? []).map((type) => t(`types.${type}`))].filter(Boolean).join(' · '),
+    isAway: !here,
+    path: pokemonPath(here ? prefs.current : 'national', entry),
+  }
+}))
 const expanded = computed(() => results.value.length > 0)
 watch(results, () => (active.value = 0))
 
@@ -37,17 +93,17 @@ watch(results, () => (active.value = 0))
 const message = computed(() => {
   if (failed.value) return t('search.failed')
   if (!query.value.trim()) return t('search.hint')
-  if (!index.value) return t('common.loading')
+  if (!rows.value) return t('common.loading')
   return t('search.empty', { q: query.value.trim() })
 })
 // announced by screen readers as the list changes
 const status = computed(() => (expanded.value ? t('search.count', results.value.length) : query.value.trim() ? message.value : ''))
 
 async function loadOnce() {
-  if (index.value) return
+  if (rows.value) return
   failed.value = false
   try {
-    index.value = await loadIndex()
+    rows.value = await loadRows()
   } catch {
     failed.value = true // the next open tries again
   }
@@ -92,9 +148,10 @@ function onBackdropClick(e) {
 // (a page's debounced search text can land in its URL just after the palette was opened)
 watch(() => router.currentRoute.value.path, () => props.open && emit('close'))
 
-function go(p) {
-  if (!p) return
-  router.push(`/pokemon/${p.id}`)
+function go(result) {
+  if (!result) return
+  if (result.game) prefs.choose(result.game)
+  router.push(result.path)
   emit('close')
 }
 
@@ -119,8 +176,6 @@ function onKeydown(e) {
     emit('close')
   }
 }
-
-const typeNames = (p) => p.types.map((type) => t(`types.${type}`)).join(' · ')
 </script>
 
 <template>
@@ -175,22 +230,29 @@ const typeNames = (p) => p.types.map((type) => t(`types.${type}`)).join(' · ')
         class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
       >
         <li
-          v-for="(p, i) in results"
+          v-for="(result, i) in results"
           :id="optionId(i)"
-          :key="p.id"
+          :key="result.id"
           role="option"
           :aria-selected="i === active"
-          class="flex cursor-pointer items-center gap-3 rounded-lg pr-3 transition-colors duration-(--dur-1)"
+          class="flex h-12 cursor-pointer items-center gap-3 rounded-lg px-3 transition-colors duration-(--dur-1)"
           :class="i === active ? 'bg-surface-2' : null"
           @mousedown.prevent
           @mousemove="active = i"
-          @click="go(p)"
+          @click="go(result)"
         >
-          <SpriteImg :src="spriteUrl(p.id, 'icons')" alt="" :w="68" :h="56" centred class="-my-1" />
-          <span class="num w-11 shrink-0 text-sm text-dim">{{ dexNo(p.id) }}</span>
+          <span v-if="result.game" :data-game="result.game" class="grid size-10 shrink-0 place-items-center">
+            <span class="grid size-6 place-items-center rounded-sm bg-game text-game-on"><Icon name="cartridge" /></span>
+          </span>
+          <img v-else :src="result.picture" alt="" width="40" height="40" class="shrink-0" decoding="async" />
+          <span class="num w-11 shrink-0 text-sm text-dim">{{ result.number }}</span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate font-display text-base text-ink">{{ p.label }}</span>
-            <span class="block truncate text-xs text-muted">{{ typeNames(p) }}</span>
+            <span class="block truncate font-display text-base text-ink">{{ result.name }}</span>
+            <!-- a line that is too long is cut before “not in this game”, never in it -->
+            <span class="flex text-xs text-muted">
+              <span class="truncate">{{ result.line }}</span>
+              <span v-if="result.isAway" class="shrink-0 whitespace-pre">{{ result.line && ' · ' }}{{ t('search.notHere') }}</span>
+            </span>
           </span>
           <Icon v-if="i === active" name="arrow-right" class="text-dexglow" />
         </li>

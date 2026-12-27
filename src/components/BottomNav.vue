@@ -1,6 +1,6 @@
 <script setup>
 // Phone (< 640px) menu: a tab bar fixed to the bottom edge, above the home indicator (safe-area inset).
-// Search opens the palette; "More" opens a bottom sheet with the rest of the menu and Settings.
+// Search opens the palette; "More" opens a bottom sheet with the rest of the menu, the shelf of all games and Settings.
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -10,12 +10,11 @@ import Sheet from './ui/Sheet.vue'
 
 const emit = defineEmits(['search'])
 
-const MORE = ['moves', 'ev', 'compare', 'team', 'settings']
-
 const { t } = useI18n()
-const { to, section } = useNavLinks()
+const { tools, to, section } = useNavLinks()
+const more = computed(() => [...tools.value.filter((name) => name !== 'map' && name !== 'bosses'), 'home', 'settings'])
 const moreOpen = ref(false)
-const inMore = computed(() => MORE.includes(section.value))
+const inMore = computed(() => more.value.includes(section.value))
 
 // leaving the page another way (Back, a link elsewhere) closes "More" too, as it does the search palette;
 // a query-only change (a filter or search text written to the URL) is not leaving it
@@ -31,14 +30,14 @@ const tone = (on) => (on ? 'text-ink' : 'text-muted hover:text-ink')
     :aria-label="t('nav.main')"
     class="fixed inset-x-0 bottom-0 z-40 border-t border-line-strong bg-surface-1/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
   >
-    <ul class="grid grid-cols-5">
+    <ul class="grid auto-cols-fr grid-flow-col">
       <li>
         <RouterLink :to="to.pokedex" :class="[tab, tone(section === 'pokedex')]">
           <span v-if="section === 'pokedex'" aria-hidden="true" class="absolute inset-x-4 top-0 h-0.5 bg-dexglow" />
           <Icon name="list" />{{ t('nav.pokedex') }}
         </RouterLink>
       </li>
-      <li>
+      <li v-if="tools.includes('map')">
         <RouterLink :to="to.map" :class="[tab, tone(section === 'map')]">
           <span v-if="section === 'map'" aria-hidden="true" class="absolute inset-x-4 top-0 h-0.5 bg-dexglow" />
           <Icon name="map" />{{ t('nav.map') }}
@@ -49,7 +48,7 @@ const tone = (on) => (on ? 'text-ink' : 'text-muted hover:text-ink')
           <Icon name="search" />{{ t('common.search') }}
         </button>
       </li>
-      <li>
+      <li v-if="tools.includes('bosses')">
         <RouterLink :to="to.bosses" :class="[tab, tone(section === 'bosses')]">
           <span v-if="section === 'bosses'" aria-hidden="true" class="absolute inset-x-4 top-0 h-0.5 bg-dexglow" />
           <Icon name="swords" />{{ t('nav.bosses') }}
@@ -73,7 +72,7 @@ const tone = (on) => (on ? 'text-ink' : 'text-muted hover:text-ink')
       <!-- the first link sits flush under the sheet header, at the top of the clipping scroll box, so the focus ring is
            drawn inside the link; `!` because the global :focus-visible rule (main.css) is outside Tailwind's layers -->
       <ul class="flex flex-col gap-1 pb-2">
-        <li v-for="name in MORE" :key="name">
+        <li v-for="name in more" :key="name">
           <RouterLink
             :to="to[name]"
             class="flex h-12 items-center justify-between gap-3 rounded-lg px-3 font-display text-base uppercase transition-colors duration-(--dur-1) focus-visible:-outline-offset-2!"

@@ -123,11 +123,12 @@ function rankOf({ names, words }, q, typed) {
  * Entries of `index` that match what the user typed, best first: rows of the v2 data, any `{ id, names }`, or v1 entries
  * `{ id, name, label }`.
  * Ranking: dex number > exact name > prefix > words in any order ("alolan raichu") > part of a word > typo; at the same
- * rank those that are `isHere`, then by id. `numberOf`: the number that a typed number is compared with.
+ * rank those that are `isHere`, then by `orderOf`. `numberOf`: the number that a typed number is compared with.
  * Typos: 1 edit for queries of 4–6 characters, 2 edits for 7+, none for shorter ones.
  * Pass the same array while the user types: a new one costs building the keys again.
  */
-export function searchPokemon(index, query, { limit = 8, numberOf = (p) => p.id, isHere = () => true } = {}) {
+export function searchPokemon(index, query, options = {}) {
+  const { limit = 8, numberOf = (p) => p.id, isHere = () => true, orderOf = (p) => p.id } = options
   const q = normalize(query)
   if (!q) return []
   const num = parseDexNumber(query)
@@ -139,6 +140,6 @@ export function searchPokemon(index, query, { limit = 8, numberOf = (p) => p.id,
     const rank = num !== null && numberOf(p) === num ? 0 : rankOf(keys[i], q, typed)
     if (rank >= 0) hits.push({ p, rank, away: isHere(p) ? 0 : 1 })
   })
-  hits.sort((a, b) => a.rank - b.rank || a.away - b.away || a.p.id - b.p.id)
+  hits.sort((a, b) => a.rank - b.rank || a.away - b.away || orderOf(a.p) - orderOf(b.p))
   return hits.slice(0, limit).map((h) => h.p)
 }
