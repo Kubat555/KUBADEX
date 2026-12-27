@@ -26,7 +26,6 @@ function load(path) {
 
 export const loadIndex = () => load('data/index.json')
 export const loadMoves = () => load('data/moves.json')
-export const loadAbilities = () => load('data/abilities.json')
 export const loadByLocation = () => load('data/encounters-by-location.json')
 export const loadLearners = () => load('data/move-learners.json')
 export const loadPokemon = (id) => load(`data/pokemon/${id}.json`)
