@@ -1,6 +1,6 @@
 // How a Pokémon evolves in a game, from `evolution.edges` of its file: one edge is one way from a species to the next, with
 // the games where it works (`since` and `until`, by the `order` of the version groups).
-import { cartridge, vgOrders } from './cartridges'
+import { cartridge, rulesetOf, vgOrders } from './cartridges'
 import { eraRows } from './gameDex'
 
 /**
@@ -37,9 +37,10 @@ export function evolutionOf({ rows, entry, game }) {
   if (!links.has(page) && !before.has(page)) return null
 
   const { regions } = cartridge(game)
+  const { heldItems } = rulesetOf(game)
   const nodeOf = (slug, edges) => ({
     row: here.get(slug),
-    how: waysOf(edges, { rows, regions }),
+    how: waysOf(edges, { rows, regions, heldItems }),
     next: [...(links.get(slug) ?? [])]
       .filter(([to]) => to === page || here.get(to).species !== entry.species)
       .map(([to, ways]) => nodeOf(to, ways)),
@@ -141,6 +142,11 @@ const FIELDS = new Set([
 const part = ([key, params = {}]) => ({ key: `pokemon.evolution.how.${key}`, params })
 
 function wayOf(edge, context) {
+  // Where nobody holds an item, in Legends: Arceus, it is used like a stone, without a trade or a level.
+  if (edge.heldItem && !context.heldItems) {
+    const { heldItem: item, ...rest } = edge
+    return wayOf({ ...rest, trigger: 'use-item', item }, context)
+  }
   const trigger = TRIGGERS[edge.trigger]
   if (!trigger || Object.keys(edge).some((field) => !FIELDS.has(field))) {
     return { key: 'pokemon.evolution.special', params: {}, more: [] }
