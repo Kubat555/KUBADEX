@@ -92,7 +92,7 @@ watch(() => route.path, () => props.open && emit('close'))
       <div ref="box" class="scroll min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-contain px-4 pt-4.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-6 lg:px-7 lg:pt-6.5 lg:pb-4.5">
         <template v-if="open">
           <GameWall
-            class="wall grid-cols-4 gap-x-2 gap-y-3.5 text-[0.78rem] min-[480px]:grid-cols-6 sm:grid-cols-8 sm:gap-y-3 md:text-[0.8125rem] lg:auto-rows-fr lg:grid-cols-12 lg:gap-3 xl:text-sm"
+            class="wall"
             :current="current"
             :to="(game) => sameRouteIn(route, game)"
             @pick="pick"
@@ -105,7 +105,7 @@ watch(() => route.path, () => props.open && emit('close'))
            look complete. -->
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 flex h-14 items-end justify-center bg-linear-to-t from-panel from-30% to-transparent pb-2 transition-opacity duration-(--dur-2)"
+        class="more pointer-events-none absolute inset-x-0 bottom-0 flex h-14 items-end justify-center pb-2 transition-opacity duration-(--dur-2)"
         :class="{ 'opacity-0': !hasMore }"
       >
         <Icon name="chevron-down" />
@@ -120,6 +120,17 @@ watch(() => route.path, () => props.open && emit('close'))
 </style>
 
 <style scoped>
+.wall {
+  grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.5rem; row-gap: 0.875rem; font-size: 0.78rem;
+  @media (width >= 480px) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  @media (width >= 40rem) { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 0.75rem; }
+  @media (width >= 48rem) { font-size: 0.8125rem; }
+  @media (width >= 64rem) { grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.75rem; }
+  @media (width >= 80rem) { font-size: 0.875rem; line-height: calc(1.25 / 0.875); }
+}
+
+.more { background: linear-gradient(to top in oklab, var(--panel) 30%, transparent); }
+
 @media (width >= 640px) {
   .game-switcher { padding: 16px; }
   .window { max-height: calc(100dvh - 32px); }

@@ -130,7 +130,7 @@ const facts = ({ species, types }) => [dexNo(species), ...types.map((type) => t(
       class="flex flex-col"
       :class="inline
         ? 'mt-4 gap-1'
-        : ['absolute top-full z-10 mt-1 w-76 max-w-[calc(100vw-2rem)] min-w-full gap-0.5 rounded-[10px] bg-line p-1.5 shadow-2xl shadow-black/60', alignRight ? 'right-0' : 'left-0']"
+        : ['drop', alignRight ? 'right-0' : 'left-0']"
     >
       <!-- the pictures only while the list is open: a team has up to six of these -->
       <template v-if="expanded">
@@ -167,3 +167,11 @@ const facts = ({ species, types }) => [dexNo(species), ...types.map((type) => t(
     </ul>
   </div>
 </template>
+
+<style scoped>
+/* the list hangs over the page */
+.drop {
+  position: absolute; top: 100%; z-index: 10; width: 19rem; min-width: 100%; max-width: calc(100vw - 2rem); margin-top: 0.25rem;
+  gap: 0.125rem; padding: 0.375rem; border-radius: 10px; background: var(--line); box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.6);
+}
+</style>

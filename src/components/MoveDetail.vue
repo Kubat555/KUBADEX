@@ -121,7 +121,7 @@ async function openAll({ id }, { currentTarget: button }) {
 <template>
   <div class="@container flex flex-col gap-3">
     <section
-      class="on-tile flex flex-col gap-3.5 rounded-[10px] px-4 pt-4.5 pb-5 @min-[36rem]:gap-5 @min-[36rem]:px-7.5 @min-[36rem]:pt-6.5 @min-[36rem]:pb-7.5"
+      class="poster on-tile flex flex-col rounded-[10px]"
       :style="{ '--tile': `var(--color-type-${move.type})` }"
     >
       <div class="flex items-baseline justify-between gap-3 text-[0.9375rem] font-bold @min-[36rem]:text-lg">
@@ -135,7 +135,7 @@ async function openAll({ id }, { currentTarget: button }) {
         >{{ move.label }}</h2>
       </div>
       <p class="text-base leading-[1.4] font-medium text-pretty @min-[36rem]:text-xl">{{ move.effect }}</p>
-      <dl class="grid grid-cols-[repeat(2,auto)] justify-between gap-x-6 gap-y-4 pt-1.5 @min-[19.5rem]:grid-cols-[repeat(4,auto)] @min-[19.5rem]:gap-x-3 @min-[36rem]:pt-2">
+      <dl class="numbers grid justify-between gap-y-4">
         <div v-for="[label, value] in numbers" :key="label" class="flex flex-col-reverse justify-end gap-1 @min-[36rem]:gap-1.5">
           <dt class="text-sm font-semibold @min-[36rem]:text-base">{{ label }}</dt>
           <dd class="font-display text-[clamp(3.75rem,13.7cqi,6.5rem)] leading-[0.8]">{{ value ?? '–' }}</dd>
@@ -146,7 +146,7 @@ async function openAll({ id }, { currentTarget: button }) {
     <template v-for="block in blocks" :key="block.id">
       <div
         v-if="block.isWall"
-        class="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-(--gap) [--gap:6px] [--name:calc((100cqi+var(--gap))/var(--cols)-var(--gap)-8px)] min-[640px]:[--gap:7px]"
+        class="wall grid"
         :style="{ '--cols': block.cols }"
       >
         <!-- over two places the number stands over the text, in a wider plate beside it -->
@@ -213,3 +213,21 @@ async function openAll({ id }, { currentTarget: button }) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.poster {
+  gap: 0.875rem; padding-inline: 1rem; padding-top: 1.125rem; padding-bottom: 1.25rem;
+  @container (width >= 36rem) { gap: 1.25rem; padding-inline: 1.875rem; padding-top: 1.625rem; padding-bottom: 1.875rem; }
+}
+.numbers {
+  grid-template-columns: repeat(2, auto); column-gap: 1.5rem; padding-top: 0.375rem;
+  @container (width >= 19.5rem) { grid-template-columns: repeat(4, auto); column-gap: 0.75rem; }
+  @container (width >= 36rem) { padding-top: 0.5rem; }
+}
+.wall {
+  --gap: 6px;
+  --name: calc((100cqi + var(--gap)) / var(--cols) - var(--gap) - 8px);
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap);
+  @media (width >= 640px) { --gap: 7px; }
+}
+</style>

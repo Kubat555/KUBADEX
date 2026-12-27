@@ -144,7 +144,7 @@ const tileText = ({ member, ok }, game) => {
     <Band
       :title="t('nav.team')"
       art="latios"
-      art-class="max-[18.5rem]:hidden sm:max-[639px]:hidden lg:max-[1023px]:hidden xl:max-[1279px]:hidden min-[1281px]:max-[80rem]:hidden min-[1441px]:max-[90rem]:hidden max-sm:-top-5.5 max-sm:-right-17 max-sm:w-55 max-[22.4rem]:-right-20 sm:max-lg:-top-14 sm:max-lg:-right-8 sm:max-lg:w-80 lg:max-xl:-top-17 lg:max-xl:right-40 lg:max-xl:w-90 xl:max-[90rem]:-top-24 xl:max-[90rem]:right-52 xl:max-[90rem]:w-105 min-[90rem]:-top-26 min-[90rem]:right-70 min-[90rem]:w-109"
+      art-class="art-team"
     >
       <span class="block max-w-42 sm:max-w-none">{{ t('team.lead') }}</span>
       <template v-if="team.slots.some(Boolean)" #side>
@@ -340,3 +340,21 @@ const tileText = ({ member, ok }, game) => {
     </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-team {
+  @media (width < 18.5rem) { display: none; }
+  @media (1281px <= width < 80rem) { display: none; }
+  @media (1441px <= width < 90rem) { display: none; }
+  @media (40rem <= width < 639px) { display: none; }
+  @media (64rem <= width < 1023px) { display: none; }
+  @media (80rem <= width < 1279px) { display: none; }
+  @media (width < 40rem) { top: -1.375rem; right: -4.25rem; width: 13.75rem; }
+  @media (width < 22.4rem) { right: -5rem; }
+  @media (40rem <= width < 64rem) { top: -3.5rem; right: -2rem; width: 20rem; }
+  @media (64rem <= width < 80rem) { top: -4.25rem; right: 10rem; width: 22.5rem; }
+  @media (80rem <= width < 90rem) { top: -6rem; right: 13rem; width: 26.25rem; }
+  @media (width >= 90rem) { top: -6.5rem; right: 17.5rem; width: 27.25rem; }
+}
+</style>

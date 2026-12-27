@@ -104,7 +104,7 @@ function showWall() {
             width="475"
             height="475"
             fetchpriority="high"
-            class="absolute top-[-14px] size-[350px] max-w-none object-contain select-none sm:top-[max(-24px,50%-var(--size)/2)] sm:right-[max(-20px,50%-740px)] sm:size-(--size)"
+            class="artwork absolute top-[-14px] size-[350px] max-w-none object-contain select-none"
             :class="[phoneRight ? 'max-sm:left-[-16px]' : 'max-sm:right-[-40px]', hero.endsWith('-starter') ? 'sm:[--size:min(46vw,650px)]' : 'sm:[--size:min(50vw,720px)]']"
             @error="hide"
           />
@@ -112,7 +112,7 @@ function showWall() {
             v-if="!isNational"
             :src="boxUrl(game)"
             :alt="t('home.box', { name: last.name })"
-            class="absolute bottom-[24px] max-h-[min(44vw,168px)] max-w-[min(34vw,128px)] rounded-[5px] drop-shadow-[0_12px_18px_rgb(0_0_0/0.45)] sm:bottom-[32px] sm:max-h-[min(22vw,290px)] sm:max-w-[min(18vw,224px)] sm:drop-shadow-[0_20px_28px_rgb(0_0_0/0.45)] xl:bottom-[44px]"
+            class="box absolute rounded-[5px]"
             :class="[
               phoneRight ? 'max-sm:right-0 max-sm:rotate-5' : 'max-sm:left-0 max-sm:-rotate-5',
               wideLeft ? 'sm:left-[calc(50%+44px)] sm:-rotate-5' : 'sm:right-[max(24px,50%-656px)] sm:rotate-5 xl:right-[max(64px,50%-656px)]',
@@ -127,7 +127,7 @@ function showWall() {
             :src="boxUrl(slug)"
             alt=""
             @error="hide"
-            class="w-[min(15vw,215px)] rounded-[5px] drop-shadow-[0_14px_20px_rgb(0_0_0/0.45)]"
+            class="fan rounded-[5px]"
             :class="['-mr-[5%] -rotate-9', 'z-1', '-ml-[5%] rotate-9'][i]"
           />
         </div>
@@ -140,7 +140,7 @@ function showWall() {
         <p class="text-base leading-[1.4] text-pretty text-soft xl:text-lg">{{ t('home.wallHint') }}</p>
       </div>
       <GameWall
-        class="grid-cols-4 gap-x-2 gap-y-3.5 text-[0.78rem] min-[480px]:grid-cols-6 sm:gap-x-3 sm:gap-y-4.5 sm:text-sm lg:grid-cols-8 lg:gap-x-4 lg:gap-y-5.5 xl:text-[0.9375rem]"
+        class="wall"
         :current="last?.slug"
         :to="(slug) => `/${slug}/pokedex`"
         @pick="prefs.choose"
@@ -152,6 +152,24 @@ function showWall() {
 </template>
 
 <style scoped>
+/* The Pokémon and the box of the game. `filter`, not a `box-shadow`: the boxes of the Switch have transparent corners. */
+@media (width >= 40rem) {
+  .artwork { top: max(-24px, 50% - var(--size) / 2); right: max(-20px, 50% - 740px); width: var(--size); height: var(--size); }
+}
+.box { bottom: 24px; max-width: min(34vw, 128px); max-height: min(44vw, 168px); filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.45)); }
+@media (width >= 40rem) {
+  .box { bottom: 32px; max-width: min(18vw, 224px); max-height: min(22vw, 290px); filter: drop-shadow(0 20px 28px rgb(0 0 0 / 0.45)); }
+}
+@media (width >= 80rem) { .box { bottom: 44px; } }
+.fan { width: min(15vw, 215px); filter: drop-shadow(0 14px 20px rgb(0 0 0 / 0.45)); }
+.wall {
+  grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.5rem; row-gap: 0.875rem; font-size: 0.78rem;
+  @media (width >= 480px) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  @media (width >= 40rem) { column-gap: 0.75rem; row-gap: 1.125rem; font-size: 0.875rem; line-height: calc(1.25 / 0.875); }
+  @media (width >= 64rem) { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 1rem; row-gap: 1.375rem; }
+  @media (width >= 80rem) { font-size: 0.9375rem; }
+}
+
 /* a phone on its side: the main button is on the first screen */
 @media (width >= 640px) and (height < 500px) {
   .poster { min-height: 290px; padding-block: 1.5rem; }

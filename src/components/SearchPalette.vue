@@ -270,7 +270,7 @@ function onKeydown(e) {
           autocorrect="off"
           spellcheck="false"
           enterkeyhint="go"
-          class="flex-1 [&_input]:h-(--field-height) [&_input]:pl-11.5 [&_input]:text-lg [&_input]:font-semibold sm:[&_input]:pl-15.5 sm:[&_input]:text-[1.625rem] sm:[&_svg]:left-5 sm:[&_svg]:size-6.5"
+          class="field flex-1"
           @keydown="onKeydown"
         />
         <button
@@ -286,13 +286,13 @@ function onKeydown(e) {
       <!-- With the large picture the window has the height of a full list, so it does not jump while one types. -->
       <div
         v-show="expanded"
-        class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-4.5 max-sm:flex-1 lg:h-(--full) lg:grid-cols-[minmax(0,1fr)_minmax(0,0.73fr)] lg:pr-4.5"
+        class="found grid min-h-0 gap-4.5"
       >
         <ul
           :id="listId"
           role="listbox"
           :aria-label="t('search.results')"
-          class="flex flex-col gap-2.5 overflow-y-auto overscroll-contain px-2.5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:gap-1 sm:pt-(--above) sm:pr-4.5 sm:pb-(--below) sm:pl-3.5 lg:pr-0"
+          class="list flex flex-col overflow-y-auto overscroll-contain"
           @mouseleave="stopResting"
         >
           <li
@@ -367,9 +367,29 @@ function onKeydown(e) {
 :root:has(.search-palette[open]) { overflow: hidden; }
 /* the only field here, and it has the focus from the start: the caret shows it, a white frame around white would stay forever */
 .search-palette input:focus-visible { outline: none; }
+
+/* the field is larger than elsewhere */
+.search-palette .field input {
+  height: var(--field-height); padding-left: 2.875rem; font-size: 1.125rem; line-height: calc(1.75 / 1.125); font-weight: 600;
+  @media (width >= 40rem) { padding-left: 3.875rem; font-size: 1.625rem; }
+}
+.search-palette .field svg {
+  @media (width >= 40rem) { left: 1.25rem; width: 1.625rem; height: 1.625rem; }
+}
 </style>
 
 <style scoped>
+.found {
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  @media (width < 40rem) { flex: 1; }
+  @media (width >= 64rem) { height: var(--full); grid-template-columns: minmax(0, 1fr) minmax(0, 0.73fr); padding-right: 1.125rem; }
+}
+.list {
+  gap: 0.625rem; padding-inline: 0.625rem; padding-top: 0.75rem; padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  @media (width >= 40rem) { gap: 0.25rem; padding-top: var(--above); padding-right: 1.125rem; padding-bottom: var(--below); padding-left: 0.875rem; }
+  @media (width >= 64rem) { padding-right: 0; }
+}
+
 /* In rem, so that all eight options still fit with a larger font: from a window 711px high on a computer. */
 .window {
   --top: 0px;

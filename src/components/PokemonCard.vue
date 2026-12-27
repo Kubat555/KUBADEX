@@ -56,7 +56,7 @@ const fieldStyle = computed(() => ({
       class="on-tile relative flex h-[calc(var(--slot)+1.625rem)] shrink-0 items-end justify-center sm:h-[calc(var(--slot)+2.5rem)]"
       :style="fieldStyle"
     >
-      <span class="num absolute font-display! normal-nums! top-2.25 left-2.5 z-1 text-2xl sm:top-2.75 sm:left-3">{{ number === null ? '' : dexNo(number) }}</span>
+      <span class="num number">{{ number === null ? '' : dexNo(number) }}</span>
       <div class="relative shrink-0">
         <GameSprite :set="spriteSet" :slug="pokemon.slug" />
         <GameSprite
@@ -76,20 +76,44 @@ const fieldStyle = computed(() => ({
 
     <div class="@container px-2.75 pt-2.75 pb-3.25 sm:px-3.25 sm:pt-3.25 sm:pb-3.75">
       <p
-        class="title-fit h-6 font-display leading-6 whitespace-nowrap [--max:1.6875rem] sm:h-6.5 sm:leading-6.5 sm:[--max:1.8125rem]"
+        class="name title-fit font-display whitespace-nowrap"
         :style="{ '--em': lineEm(nameOf(pokemon)) }"
       >{{ nameOf(pokemon) }}</p>
       <p v-if="hasSubline" class="mt-1 h-4 truncate text-[0.8125rem]/4 text-soft">{{ sublineOf(pokemon) }}</p>
       <!-- In a list without that line the few forms have it beside the number, or all cards would keep an empty line for them. -->
       <p
         v-else-if="sublineOf(pokemon)"
-        class="absolute top-2 right-2.5 line-clamp-2 max-w-[calc(100%-4.5rem)] text-right text-[0.8125rem]/[1.15] font-semibold text-balance sm:top-2.75 sm:right-3"
+        class="form font-semibold"
       >{{ sublineOf(pokemon) }}</p>
       <!-- One line, whatever the font size: the letters shrink with the card. On the narrowest one two types need all of it. -->
-      <div class="mt-2 flex h-4 justify-between gap-1.5 text-[min(0.8125rem,9.4cqi)] leading-4 whitespace-nowrap @max-[8rem]:text-[min(0.8125rem,11.6cqi)] sm:mt-2.25 sm:h-4.25 sm:text-[min(0.875rem,9.4cqi)] sm:leading-4.25">
+      <div class="types flex justify-between gap-1.5 whitespace-nowrap">
         <span class="font-semibold">{{ pokemon.types.map((type) => t(`types.${type}`)).join(', ') }}</span>
         <span class="num font-normal! text-soft normal-nums! @max-[8rem]:hidden"><span class="sr-only">{{ t('stats.bst') }} </span>{{ pokemon.bst }}</span>
       </div>
     </div>
   </RouterLink>
 </template>
+
+<style scoped>
+/* large as a title; `num`, the look of a number in a text, is only its name here */
+.number {
+  position: absolute; top: 0.5625rem; left: 0.625rem; z-index: 1;
+  font: 900 1.5rem / 0.9 var(--font-display); font-synthesis: none; font-variant-numeric: normal; text-transform: uppercase;
+  @media (width >= 40rem) { top: 0.6875rem; left: 0.75rem; }
+}
+.name {
+  height: 1.5rem; line-height: 1.5rem; --max: 1.6875rem;
+  @media (width >= 40rem) { height: 1.625rem; line-height: 1.625rem; --max: 1.8125rem; }
+}
+.form {
+  position: absolute; top: 0.5rem; right: 0.625rem; max-width: calc(100% - 4.5rem);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  text-align: right; font-size: 0.8125rem; line-height: 1.15; text-wrap: balance;
+  @media (width >= 40rem) { top: 0.6875rem; right: 0.75rem; }
+}
+.types {
+  margin-top: 0.5rem; height: 1rem; font-size: min(0.8125rem, 9.4cqi); line-height: 1rem;
+  @media (width >= 40rem) { margin-top: 0.5625rem; height: 1.0625rem; font-size: min(0.875rem, 9.4cqi); line-height: 1.0625rem; }
+  @container (width < 8rem) { font-size: min(0.8125rem, 11.6cqi); }
+}
+</style>

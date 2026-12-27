@@ -54,7 +54,7 @@ const broken = reactive(new Set()) // slugs whose artwork did not load: the plac
         :class="[
           row === current ? 'on-field' : 'on-panel',
           isFew
-            ? 'grid grid-cols-[42cqi_minmax(0,1fr)] items-center gap-3.5 sm:max-xl:flex sm:max-xl:flex-col sm:max-xl:items-stretch sm:max-xl:gap-2.5 xl:p-4.5'
+            ? 'few'
             : 'flex flex-col gap-2.5',
         ]"
       >
@@ -70,7 +70,7 @@ const broken = reactive(new Set()) // slugs whose artwork did not load: the plac
           <span
             class="font-display"
             :class="isFew
-              ? 'text-[min(1.875rem,(58cqi-2.5rem)/var(--em))] sm:max-xl:text-[min(1.875rem,(100cqi-1.5rem)/var(--em))] xl:text-[min(var(--name),(58cqi-3.25rem)/var(--em))]'
+              ? 'few-name'
               : 'text-[min(1.625rem,(100cqi-1.5rem)/var(--em))]'"
             :style="{ '--em': em }"
           >{{ name }}</span>
@@ -84,3 +84,17 @@ const broken = reactive(new Set()) // slugs whose artwork did not load: the plac
     </li>
   </ul>
 </template>
+
+<style scoped>
+/* one or two forms: the picture beside the text, on a tablet above it */
+.few {
+  display: grid; grid-template-columns: 42cqi minmax(0, 1fr); align-items: center; gap: 0.875rem;
+  @media (40rem <= width < 80rem) { display: flex; flex-direction: column; align-items: stretch; gap: 0.625rem; }
+  @media (width >= 80rem) { padding: 1.125rem; }
+}
+.few-name {
+  font-size: min(1.875rem, (58cqi - 2.5rem) / var(--em));
+  @media (40rem <= width < 80rem) { font-size: min(1.875rem, (100cqi - 1.5rem) / var(--em)); }
+  @media (width >= 80rem) { font-size: min(var(--name), (58cqi - 3.25rem) / var(--em)); }
+}
+</style>

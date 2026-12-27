@@ -243,7 +243,7 @@ const wildSizes = computed(() => {
     <Band
       :title="t('nav.map')"
       art="latias"
-      art-class="-top-3 -right-11 w-[min(200px,51vw)] sm:-top-6 sm:-right-1 sm:w-68 md:right-1 lg:-top-2 lg:right-113 lg:w-60 xl:-top-5 xl:right-119 xl:w-93 min-[90rem]:-top-9 min-[90rem]:right-123 min-[90rem]:w-101"
+      art-class="art-map"
     >
       <span class="sm:hidden">{{ t('map.leadTap') }}</span>
       <span class="block max-w-80 max-sm:hidden md:max-lg:max-w-none xl:max-w-85 min-[90rem]:max-w-none">{{ t('map.lead', { region: maps[region].label }) }}</span>
@@ -320,7 +320,7 @@ const wildSizes = computed(() => {
             v-model="version"
             :options="versions"
             :label="t('map.versionLabel')"
-            class="max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0.9375rem] max-[359px]:[&_button]:px-2 max-[359px]:[&_button]:text-[0.8125rem]"
+            class="map-versions"
           />
           <Skeleton v-else-if="!loaded && !failed" :w="300" :h="52" :rounded="8" />
         </div>
@@ -379,6 +379,22 @@ const wildSizes = computed(() => {
     </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-map {
+  top: -0.75rem; right: -2.75rem; width: min(200px, 51vw);
+  @media (width >= 40rem) { top: -1.5rem; right: -0.25rem; width: 17rem; }
+  @media (width >= 48rem) { right: 0.25rem; }
+  @media (width >= 64rem) { top: -0.5rem; right: 28.25rem; width: 15rem; }
+  @media (width >= 80rem) { top: -1.25rem; right: 29.75rem; width: 23.25rem; }
+  @media (width >= 90rem) { top: -2.25rem; right: 30.75rem; width: 25.25rem; }
+}
+
+/* three versions in one line of a phone */
+@media (width < 40rem) { .map-versions button { padding-inline: 0.75rem; font-size: 0.9375rem; } }
+@media (width < 360px) { .map-versions button { padding-inline: 0.5rem; font-size: 0.8125rem; } }
+</style>
 
 <style scoped>
 /* On a phone "Wild on" and the name of the place are two lines of the same size. */

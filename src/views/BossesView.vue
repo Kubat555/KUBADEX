@@ -151,7 +151,7 @@ const typeColor = (type) => `var(--color-type-${type})`
     <Band
       :title="t('nav.bosses')"
       art="metagross"
-      art-class="-top-5.5 -right-16 w-54 max-[374px]:-right-20 max-[374px]:w-[58vw] sm:-top-5 sm:-right-1 sm:w-60 md:right-1 md:w-68 lg:-top-2 lg:right-113 lg:w-58 xl:-top-6 xl:right-119 xl:w-96 min-[90rem]:-top-15.5 min-[90rem]:right-125.5 min-[90rem]:w-106"
+      art-class="art-bosses"
     >
       <span class="sm:hidden">{{ t('bosses.leadShort') }}</span>
       <span class="block max-w-80 max-sm:hidden md:max-lg:max-w-none xl:max-w-85">{{ t('bosses.lead', { game: GAMES[game].label }) }}</span>
@@ -278,6 +278,19 @@ const typeColor = (type) => `var(--color-type-${type})`
     </section>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-bosses {
+  top: -1.375rem; right: -4rem; width: 13.5rem;
+  @media (width < 374px) { right: -5rem; width: 58vw; }
+  @media (width >= 40rem) { top: -1.25rem; right: -0.25rem; width: 15rem; }
+  @media (width >= 48rem) { right: 0.25rem; width: 17rem; }
+  @media (width >= 64rem) { top: -0.5rem; right: 28.25rem; width: 14.5rem; }
+  @media (width >= 80rem) { top: -1.5rem; right: 29.75rem; width: 24rem; }
+  @media (width >= 90rem) { top: -3.875rem; right: 31.375rem; width: 26.5rem; }
+}
+</style>
 
 <style scoped>
 .bring {
