@@ -70,6 +70,14 @@ const tables = computed(() => {
   return [list.slice(0, half), list.slice(half)]
 })
 
+/** What a table is called for a screen reader: "Moves, Level Up", and of two "Moves, Level Up, Lv 1–25". */
+function nameOf(list) {
+  const name = [t('pokemon.sections.moves'), t(`methods.${method.value}`)]
+  const [first, last] = [list[0], list.at(-1)]
+  if (tables.value.length > 1) name.push(byLevel.value ? t('pokemon.where.level', { lv: `${first.level}–${last.level}` }) : `${first.label} – ${last.label}`)
+  return name.join(', ')
+}
+
 // a move's effect opens in a row under it (a click or Enter, not a hover: phones have no hover)
 const open = ref(new Set())
 const toggle = (name) => (open.value.has(name) ? open.value.delete(name) : open.value.add(name))
@@ -89,7 +97,7 @@ const details = (move) => [
     <slot />
     <!-- on a phone as wide as the screen, in one line: with the padding of the control the four ways would need 354px -->
     <Segmented
-      v-if="methodOptions.length"
+      v-if="methodOptions.length > 1"
       v-model="method" :options="methodOptions" :label="t('pokemon.sections.moves')"
       class="max-sm:w-full max-sm:*:grow max-sm:*:px-2 max-sm:*:text-[0.9375rem] max-[23rem]:*:px-1 max-[23rem]:*:text-sm"
     />
@@ -101,7 +109,7 @@ const details = (move) => [
 
   <div v-else class="grid gap-3.5" :class="tables.length > 1 ? 'grid-cols-2' : ''">
     <div v-for="(list, i) in tables" :key="i" class="overflow-hidden rounded-[10px] on-panel">
-      <table class="moves" :class="{ alone: tables.length === 1 }">
+      <table class="moves" :class="{ alone: tables.length === 1 }" :aria-label="nameOf(list)">
         <colgroup>
           <col v-if="byLevel" class="level" />
           <col />
