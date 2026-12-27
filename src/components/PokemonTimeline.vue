@@ -1,17 +1,23 @@
 <script setup>
-// The Pokémon of the page through time: what changed in each generation, with a link to it in the game of that time.
-import { computed } from 'vue'
+// The Pokémon of the page through time: what changed in each generation. From 1280px a track of the games, one stop is chosen
+// and told in the panel below; narrower, every stop is open and leads to the Pokémon in the game of that time.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cartridge } from '../lib/cartridges'
 import { dexLabel, flavorOf } from '../lib/gameDex'
 import { pokemonPath } from '../lib/paths'
+import { allFitTriple, drawingOf, placeIn } from '../lib/spriteBounds'
+import { spriteSlot } from '../lib/spriteSets'
+import { lineEm, wordEm } from '../lib/titleSize'
 import { dexNo } from '../lib/utils'
+import Btn from './ui/Btn.vue'
+import GameSprite from './ui/GameSprite.vue'
+import Icon from './ui/Icon.vue'
 
 const props = defineProps({
   stops: { type: Array, required: true }, // of timeline(), two at least
   name: { type: String, required: true },
   entry: { type: Object, required: true }, // v2 file of the Pokémon or form
-  rows: { type: Array, required: true }, // of loadRows()
   abilityNames: { type: Object, required: true },
 })
 
@@ -46,11 +52,13 @@ function sentence({ key, params }) {
 }
 
 const items = computed(() => props.stops.map((stop) => {
-  const { name, year } = cartridge(stop.game)
-  const { from, text } = flavorOf(props.entry, stop.game, props.rows)
+  const { name, year, spriteSet } = cartridge(stop.game)
+  const { from, text } = flavorOf(props.entry, stop.game)
   return {
     ...stop,
     name,
+    year,
+    spriteSet,
     when: t('pokemon.time.where', { gen: GENERATIONS[stop.gen - 1], year }),
     number: stop.regional
       ? `${dexLabel(stop.game, stop.regional.dex, t)} ${dexNo(stop.regional.number)}`
@@ -60,39 +68,216 @@ const items = computed(() => props.stops.map((stop) => {
     source: from === stop.game ? null : t('pokemon.flavorFrom', { game: cartridge(from).name }),
   }
 }))
+
+// --- the chosen stop: that of the page, in National the last one ---
+const chosen = ref(0)
+const timelines = ref(0) // how many were shown: of another one the panel is new, or a screen reader would read it out unasked
+watch(() => props.stops, (stops) => {
+  timelines.value++
+  const here = stops.findIndex(({ isHere }) => isHere)
+  chosen.value = here === -1 ? stops.length - 1 : here
+}, { immediate: true })
+
+// On a stop ← and → go through time, not to the next Pokémon as elsewhere on the page.
+const track = ref(null)
+function onArrow(event, step) {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+  event.preventDefault()
+  const to = chosen.value + step
+  if (!props.stops[to]) return
+  chosen.value = to
+  track.value.children[to].querySelector('button').focus()
+}
+
+// --- layout: the breakpoints of the classes ---
+function useMedia(query) {
+  const list = window.matchMedia(query)
+  const matches = ref(list.matches)
+  const update = () => { matches.value = list.matches }
+  list.addEventListener('change', update)
+  onBeforeUnmount(() => list.removeEventListener('change', update))
+  return matches
+}
+const isLarge = useMedia('(min-width: 64rem)')
+const hasTrack = useMedia('(min-width: 80rem)')
+const isWidest = useMedia('(min-width: 90rem)')
+
+// The tile of a sprite in px. The fewer stops, the wider the tiles, and the higher they may be. In the list they are squares, on
+// the track they share the width of the page, here at its narrowest (`wrap` in main.css).
+const tile = computed(() => {
+  if (!hasTrack.value) {
+    const side = isLarge.value ? 128 : 96
+    return { width: side, height: side }
+  }
+  const n = props.stops.length
+  const [page, gap] = isWidest.value ? [1312, 14] : [1152, 8]
+  const height = n <= 3 ? 192 : n <= (isWidest.value ? 7 : 6) ? 160 : 144
+  return { width: (page - gap * (n - 1)) / n, height }
+})
+
+// The sprites are up to 13 files, so they wait until the block is close. The texts are always there.
+const root = ref(null)
+const isNear = ref(false)
+let observer = null
+onMounted(() => {
+  observer = new IntersectionObserver(([entry]) => { isNear.value = entry.isIntersecting }, { rootMargin: '600px 0px' })
+  observer.observe(root.value)
+})
+onBeforeUnmount(() => observer.disconnect())
+
+// The drawings of all stops, in their order; null while they are on the way.
+const drawings = shallowRef(null)
+watch([isNear, () => props.stops], async ([near, stops]) => {
+  drawings.value = null
+  if (!near) return
+  const list = await Promise.all(stops.map(({ game, row }) => drawingOf(cartridge(game).spriteSet, row.slug)))
+  if (stops === props.stops) drawings.value = list
+}, { immediate: true })
+/** `box` and `style` of the sprite of every stop, null = not yet. */
+const places = computed(() => {
+  if (!drawings.value) return items.value.map(() => null)
+  const sprites = items.value.map(({ spriteSet }, i) => ({ set: spriteSet, drawing: drawings.value[i] }))
+  // on the track wings and tails of pixel art may look out into the gap: the next smaller size would be half of it
+  const spare = hasTrack.value ? 8 : 0
+  const room = { width: tile.value.width + spare, height: tile.value.height - spare }
+  // ×3 for all or for none: next to each other the pixels of the games must not have quite different sizes
+  const largest = allFitTriple(sprites, room) ? 3 : 2
+  return sprites.map(({ set, drawing }) => placeIn(spriteSlot(set).isPixelArt ? room : tile.value, set, drawing, largest))
+})
 </script>
 
 <template>
-  <section class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 320ms">
-    <h2 class="eyebrow">{{ t('pokemon.time.title', { name }) }}</h2>
-    <ol class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <li
-        v-for="stop in items" :key="stop.game"
-        :data-game="stop.game"
-        :aria-current="stop.isHere ? 'true' : null"
-        class="flex min-w-0 flex-col rounded-xl border bg-panel p-4"
-        :class="stop.isHere ? 'border-game' : 'border-line'"
+  <section ref="root" class="flex flex-col gap-5 lg:gap-7.5">
+    <div class="@container">
+      <h2 class="title-fit font-display text-balance [--max:2.875rem] lg:[--max:4rem]" :style="{ '--em': wordEm(t('pokemon.time.title', { name })) }">
+        {{ t('pokemon.time.title', { name }) }}
+      </h2>
+    </div>
+
+    <div v-if="hasTrack">
+      <ol
+        ref="track"
+        class="-mx-1 grid min-[90rem]:-mx-1.75"
+        :style="{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }"
       >
-        <h3 class="flex items-center gap-2 font-display text-2xl text-ink">
-          <span aria-hidden="true" class="size-2 shrink-0 bg-game"></span>{{ stop.name }}
-        </h3>
-        <p class="mt-1 text-sm text-ink">{{ stop.when }}</p>
-        <p class="text-sm text-muted">{{ stop.number }}</p>
-        <h4 class="eyebrow mt-3">{{ t('pokemon.time.changed') }}</h4>
-        <ul class="mt-1 list-disc space-y-0.5 pl-4 text-sm text-ink">
-          <li v-for="text in stop.sentences" :key="text">{{ text }}</li>
-        </ul>
-        <p class="mt-3 text-sm text-pretty text-muted">
-          {{ stop.text }}
-          <span v-if="stop.source" class="mt-1 block text-xs text-dim">{{ stop.source }}</span>
-        </p>
-        <p class="mt-auto pt-3 text-sm font-semibold">
-          <span v-if="stop.isHere" class="text-ink">{{ t('pokemon.time.here') }}</span>
-          <RouterLink
-            v-else :to="pokemonPath(stop.game, stop.row)"
-            class="inline-flex min-h-8 items-center text-ink underline decoration-line-strong underline-offset-2 transition-colors duration-(--dur-1) hover:decoration-dexglow"
-          >{{ t('pokemon.time.open', { game: stop.name }) }}</RouterLink>
-        </p>
+        <li v-for="(stop, i) in items" :key="stop.game" class="min-w-0" :aria-current="stop.isHere ? 'true' : null">
+          <button
+            type="button"
+            :aria-pressed="i === chosen"
+            class="group flex w-full cursor-pointer flex-col rounded-lg text-center"
+            @click="chosen = i"
+            @keydown.left="onArrow($event, -1)"
+            @keydown.right="onArrow($event, 1)"
+          >
+            <span class="w-full px-1 min-[90rem]:px-1.75">
+              <span
+                :data-game="stop.game"
+                class="lift on-field flex items-center justify-center rounded-lg group-hover:-translate-y-1 group-hover:brightness-108"
+                :class="{ 'ring-4 ring-accent': i === chosen }"
+                :style="{ height: `${tile.height}px` }"
+              >
+                <GameSprite v-if="places[i]" :set="stop.spriteSet" :slug="stop.row.slug" v-bind="places[i]" class="pointer-events-none items-center!" />
+              </span>
+            </span>
+            <!-- the line of time; a stop that is not the first or the last one has both halves -->
+            <span aria-hidden="true" class="flex w-full items-center pt-4.5 pb-3.5">
+              <span class="h-1 flex-1" :class="{ 'bg-line': i > 0 }"></span>
+              <span
+                class="size-4.5 rounded-[4px] shadow-[0_0_0_5px_var(--ground)]"
+                :class="i === chosen ? 'bg-accent' : stop.isHere ? 'bg-white' : 'bg-bar/60 group-hover:bg-bar'"
+              ></span>
+              <span class="h-1 flex-1" :class="{ 'bg-line': i < items.length - 1 }"></span>
+            </span>
+            <span class="@container w-full px-1">
+              <span class="title-fit block font-display leading-6! whitespace-nowrap [--max:1.75rem]" :style="{ '--em': lineEm(stop.name) }">{{ stop.name }}</span>
+            </span>
+            <span class="w-full pt-1.75 text-[0.9375rem] leading-tight font-semibold" :class="i === chosen ? 'text-accent' : stop.isHere ? 'text-white' : 'text-soft'">
+              {{ stop.year }}
+            </span>
+          </button>
+        </li>
+      </ol>
+
+      <!-- All panels lie on one place and one of them is seen: it is as high as the highest, so nothing moves under the mouse
+           from stop to stop. -->
+      <div :key="timelines" class="on-panel mt-7.5 grid rounded-[10px]" aria-live="polite">
+        <div
+          v-for="(stop, i) in items" :key="stop.game"
+          class="col-start-1 row-start-1 grid min-h-53.5 grid-cols-[minmax(0,0.9fr)_minmax(0,1.05fr)_minmax(0,1.25fr)] gap-11 px-8.5 py-7.5"
+          :class="{ invisible: i !== chosen }"
+        >
+          <div class="@container flex flex-col gap-2.5">
+            <h3 class="title-fit font-display leading-[0.82] [--max:4.25rem]" :style="{ '--em': wordEm(stop.name) }">{{ stop.name }}</h3>
+            <p class="text-[1.0625rem] leading-normal font-semibold">{{ stop.when }}<br />{{ stop.number }}</p>
+          </div>
+          <div class="flex flex-col gap-3.5">
+            <h4 class="text-[0.9375rem] font-semibold text-soft">{{ t('pokemon.time.changed') }}</h4>
+            <ul class="flex flex-col gap-2.5 text-lg leading-[1.35]">
+              <li v-for="text in stop.sentences" :key="text" class="flex gap-2.5">
+                <span aria-hidden="true" class="mt-[0.45em] size-2 shrink-0 bg-accent"></span>{{ text }}
+              </li>
+            </ul>
+          </div>
+          <div class="flex flex-col items-start justify-between gap-4.5">
+            <p class="text-lg leading-normal text-pretty">
+              {{ stop.text }}
+              <span v-if="stop.source" class="mt-1 block text-[0.9375rem] text-soft">{{ stop.source }}</span>
+            </p>
+            <p v-if="stop.isHere" class="flex min-h-13 items-center text-[1.0625rem] font-bold text-accent">{{ t('pokemon.time.here') }}</p>
+            <Btn v-else primary :to="pokemonPath(stop.game, stop.row)">{{ t('pokemon.time.open', { game: stop.name }) }}<Icon name="arrow-right" /></Btn>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- The line runs down; with two columns it goes on at the top of the second one. -->
+    <ol
+      v-else
+      class="grid gap-x-6 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-[repeat(var(--rows),auto)]"
+      :style="{ '--rows': Math.ceil(items.length / 2) }"
+    >
+      <li
+        v-for="(stop, i) in items" :key="stop.game"
+        :aria-current="stop.isHere ? 'true' : null"
+        class="group relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 rounded-lg pb-4.5 last:pb-0 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ring) sm:pb-6"
+      >
+        <span
+          v-if="i < items.length - 1"
+          aria-hidden="true"
+          class="absolute bottom-0 w-1 bg-line"
+          :class="{ 'sm:hidden': i === Math.ceil(items.length / 2) - 1 }"
+          :style="{ top: `${tile.height}px`, left: `${tile.width / 2 - 2}px` }"
+        ></span>
+        <span
+          :data-game="stop.game"
+          class="on-field flex items-center justify-center rounded-lg"
+          :class="stop.isHere ? 'ring-4 ring-accent' : 'group-hover:brightness-108'"
+          :style="{ width: `${tile.width}px`, height: `${tile.height}px` }"
+        >
+          <GameSprite v-if="places[i]" :set="stop.spriteSet" :slug="stop.row.slug" v-bind="places[i]" class="pointer-events-none items-center!" />
+        </span>
+        <div class="flex min-w-0 flex-col gap-1.75 pt-0.5">
+          <div class="@container">
+            <h3 class="flex flex-wrap items-baseline gap-x-2.5">
+              <!-- the link is as large as the whole stop -->
+              <component
+                :is="stop.isHere ? 'span' : 'RouterLink'"
+                :to="stop.isHere ? undefined : pokemonPath(stop.game, stop.row)"
+                class="title-fit font-display outline-none [--max:2rem]"
+                :class="{ 'after:absolute after:inset-0': !stop.isHere }"
+                :style="{ '--em': lineEm(stop.name) }"
+              >{{ stop.name }}</component>
+              <span class="text-[0.9375rem] font-semibold" :class="stop.isHere ? 'text-accent' : 'text-soft'">
+                {{ stop.isHere ? t('pokemon.time.hereYear', { year: stop.year }) : stop.year }}
+              </span>
+            </h3>
+          </div>
+          <ul class="flex flex-col gap-1.25 text-[0.96875rem] leading-[1.35]">
+            <li v-for="text in stop.sentences" :key="text" class="flex gap-2.5">
+              <span aria-hidden="true" class="mt-[0.45em] size-2 shrink-0 bg-accent"></span>{{ text }}
+            </li>
+          </ul>
+        </div>
       </li>
     </ol>
   </section>
