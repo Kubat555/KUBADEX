@@ -1,29 +1,36 @@
 <script setup>
-import { ref, shallowRef, computed, watch, onActivated, onDeactivated } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { loadLocations, loadRows, spriteUrl } from '../lib/api'
+import porygon2 from '../assets/shell/porygon2.webp'
+import snorlax from '../assets/shell/snorlax.webp'
+import { loadLocations, loadRows } from '../lib/api'
+import { cartridge } from '../lib/cartridges'
 import { atPlace, locationsOf, placeByLocation } from '../lib/encounters'
-import { nameOf } from '../lib/names'
+import { wayAt } from '../lib/encounterWays'
+import { dexList, eraRows } from '../lib/gameDex'
+import { prefersLessMotion } from '../lib/motion'
 import { gameOfRegion, pokemonPath } from '../lib/paths'
-import { GAMES, GAME_ORDER, METHOD_ICON_NAMES } from '../data/games'
-import { dexNo } from '../lib/utils'
+import { lineEm } from '../lib/titleSize'
+import { GAMES, GAME_ORDER } from '../data/games'
 import { useQueryState } from '../composables/useQueryState'
+import { FONT_SCALE, REM, useIsPhone, useWidth } from '../composables/useWidth'
 import kantoMap from '../data/maps/kanto.json'
 import hoennMap from '../data/maps/hoenn.json'
-import GameTabs from '../components/GameTabs.vue'
+import EncounterTile from '../components/EncounterTile.vue'
+import GameCovers from '../components/GameCovers.vue'
 import RegionMap from '../components/RegionMap.vue'
-import PageHeader from '../components/ui/PageHeader.vue'
-import Chip from '../components/ui/Chip.vue'
-import Sheet from '../components/ui/Sheet.vue'
-import Skeleton from '../components/ui/Skeleton.vue'
+import Band from '../components/ui/Band.vue'
+import Btn from '../components/ui/Btn.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
-import SpriteImg from '../components/ui/SpriteImg.vue'
+import GameSprite from '../components/ui/GameSprite.vue'
 import Icon from '../components/ui/Icon.vue'
+import Segmented from '../components/ui/Segmented.vue'
+import Skeleton from '../components/ui/Skeleton.vue'
 
 const props = defineProps({ game: { type: String, required: true } })
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 
 const maps = { kanto: kantoMap, hoenn: hoennMap }
 const region = computed(() => GAMES[props.game].region) // the map is that of the game
@@ -31,9 +38,9 @@ const region = computed(() => GAMES[props.game].region) // the map is that of th
 const regionGames = computed(() => [props.game, ...GAME_ORDER.filter((g) => g !== props.game && GAMES[g].region === region.value)])
 
 const files = shallowRef({}) // game → loadLocations()
-const pokemon = shallowRef(null) // loadRows()
+const allRows = shallowRef(null) // loadRows()
 const loading = ref(false)
-const failed = ref(false) // the encounters could not be loaded: the place panel shows an error with a retry, not an endless skeleton
+const failed = ref(false) // the encounters could not be loaded: the list of a place shows an error with a retry, not an endless skeleton
 
 // a retry keeps the error screen (its button busy) until the answer comes; api.js never caches a failed request
 async function load() {
@@ -41,7 +48,7 @@ async function load() {
   loading.value = true
   try {
     const [rows] = await Promise.all([loadRows(), loadFiles(wanted)])
-    pokemon.value = rows
+    allRows.value = rows
     if (wanted === region.value) failed.value = false
   } catch {
     if (wanted === region.value) failed.value = true
@@ -55,7 +62,7 @@ async function loadFiles(r) {
   files.value = { ...files.value, ...Object.fromEntries(versions.map((g, i) => [g, list[i]])) }
 }
 watch(region, load, { immediate: true })
-const loaded = computed(() => Boolean(pokemon.value) && regionGames.value.every((g) => files.value[g]))
+const loaded = computed(() => Boolean(allRows.value) && regionGames.value.every((g) => files.value[g]))
 
 /** Locations of a region with encounters that are not drawn on its map (roaming etc.), slug → name; empty until its files are loaded. */
 function offMapOf(r) {
@@ -89,16 +96,21 @@ watch(otherRegion, (r) => {
   if (r) router.replace({ path: `/${gameOfRegion(r)}/map`, query: { place: filters.value.place } })
 }, { flush: 'post' })
 
-// a click, not typing: the place goes to the URL at once, so Back from one of its Pokémon finds it selected
-const pickPlace = (slug) => set({ place: slug }, { immediate: true })
+const isPhone = useIsPhone()
+const placeSection = useTemplateRef('placeSection')
 
-// Phone: the panel is a bottom sheet, open while a place is selected, and closing it clears the selection.
-// The sheet also closes when the screen grows past phone width: then the selection stays, for the side panel.
-function onSheetClose() {
-  if (window.matchMedia?.('(max-width: 639px)').matches ?? true) pickPlace('')
+// A click, not typing: the place goes to the URL at once, so Back from one of its Pokémon finds it selected. On a phone the
+// list is below the screen, so the page goes there: otherwise a tap would seem to do nothing.
+async function pickPlace(slug) {
+  set({ place: slug }, { immediate: true })
+  if (!isPhone.value) return
+  await nextTick()
+  placeSection.value?.scrollIntoView({ behavior: prefersLessMotion() ? 'instant' : 'smooth' })
 }
 
-const offMap = computed(() => (loaded.value ? [...offMapOf(region.value)].map(([slug, label]) => ({ slug, label })) : []))
+const offMap = computed(() => (loaded.value
+  ? [...offMapOf(region.value)].map(([slug, label]) => ({ slug, label, rows: rowsAt(props.game, { slug }) }))
+  : []))
 
 /** the place named in the URL: drawn on the region's map or listed off-map; anything else selects nothing */
 const selected = computed(() => {
@@ -108,136 +120,272 @@ const selected = computed(() => {
   return placed ?? offMap.value.find((o) => o.slug === slug) ?? null
 })
 
-/** Pokémon of the selected place per version of its region; null until the encounter data is loaded */
-const groups = computed(() => {
-  if (!selected.value || !loaded.value) return null
-  return regionGames.value.map((version) => ({ version, mons: monsIn(version, selected.value) })).filter((g) => g.mons.length)
+/** species → its row in the game, in the form that the game has */
+const rowById = computed(() => new Map(
+  dexList(eraRows(allRows.value, props.game), props.game, null).map(({ number, row }) => [number, row]),
+))
+const spriteSet = computed(() => cartridge(props.game).spriteSet)
+
+/** every Pokémon of a place once, by National number */
+function rowsAt(version, place) {
+  const ids = atPlace(files.value[version], locationsOf(place)).flatMap(({ mons }) => mons.map(({ id }) => id))
+  return [...new Set(ids)].sort((a, b) => a - b).map((id) => rowById.value.get(id))
+}
+
+// --- the versions of the region: which one the list shows ---
+
+const version = ref(props.game)
+watch([() => props.game, () => filters.value.place], () => (version.value = props.game))
+
+/** Options of the switch, with the number of Pokémon; empty while they load and where no version has any. */
+const versions = computed(() => {
+  if (!selected.value || !loaded.value) return []
+  const counts = regionGames.value.map((game) => ({ game, n: rowsAt(game, selected.value).length }))
+  if (counts.every(({ n }) => n === 0)) return []
+  return counts.map(({ game, n }) => ({ value: game, label: t('map.version', { game: GAMES[game].label, n }) }))
 })
 
-/** `[{ row, methods: [{ method, many, min, max, chance, area }] }]` by National number */
-function monsIn(version, place) {
-  const byId = new Map()
-  for (const { method, many, mons } of atPlace(files.value[version], locationsOf(place))) {
-    for (const mon of mons) {
-      if (!byId.has(mon.id)) byId.set(mon.id, { row: pokemon.value[mon.id - 1], methods: [] })
-      byId.get(mon.id).methods.push({ ...mon, method, many })
-    }
-  }
-  return [...byId.values()].sort((a, b) => a.row.id - b.row.id)
+const placeRows = computed(() => (selected.value && loaded.value ? rowsAt(version.value, selected.value) : []))
+
+// --- the head of the map: the name of the place and its Pokémon, as many as there is room for ---
+
+const SPRITE = 64
+
+const headName = computed(() => selected.value?.label ?? maps[region.value].label)
+/** In px; beside the name there is always room for three sprites. */
+function nameSize(width, isWide) {
+  const free = width - (isWide ? 24 + 26 + 3 * SPRITE + 14 : 32)
+  return Math.min((isWide ? 7.75 : 6.3125) * REM, free / lineEm(headName.value))
 }
 
-// a method without a `methods.*` label shows its data slug
-const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`) : method)
-const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
-/** "Lv 5–35 · 10%", or "Lv 33–40 · up to 65%, back" where the method has tables in several areas */
-function encounterText({ many, chance, area, ...m }) {
-  if (!many) return t('map.encounter', { lv: levels(m), chance })
-  return `${t('pokemon.where.level', { lv: levels(m) })} · ${t(area ? 'map.upToArea' : 'map.upTo', { chance, area })}`
+/** `{ box, columns, rows, more }`: the sprites in twice their size if all of them fit so, else as many as fit and "+N". */
+function lineUp(width, isWide) {
+  const rows = placeRows.value
+  const free = isWide ? width - 24 - 26 - 14 - nameSize(width, isWide) * lineEm(headName.value) : width - 32
+  if (rows.length * (isWide ? 2 * SPRITE : 119) <= free) return { box: 2 * SPRITE, columns: rows.length, rows, more: 0 }
+  const perLine = Math.floor(free / (isWide ? SPRITE : 58))
+  const room = perLine * (isWide ? 1 : 2)
+  const shown = rows.length <= room ? rows : rows.slice(0, room - 1)
+  const more = rows.length - shown.length
+  const cells = shown.length + (more ? 1 : 0)
+  return { box: SPRITE, columns: cells <= perLine ? cells : Math.ceil(cells / 2), rows: shown, more }
 }
+
+// --- the list: the ways to meet a Pokémon, in rows that are always full ---
+
+const content = useTemplateRef('content')
+const width = useWidth(content)
+const gap = computed(() => (isPhone.value ? 10 : 14))
+/** How many tiles of at least `min` px stand side by side. */
+const perRow = (min) => Math.floor((width.value + gap.value) / (min * FONT_SCALE + gap.value))
+
+const groups = computed(() => atPlace(files.value[version.value], locationsOf(selected.value)).map(({ method, mons }) => ({
+  method,
+  way: wayAt(method, selected.value),
+  mons: mons.map((mon) => ({ ...mon, row: rowById.value.get(mon.id) })),
+  spare: mons.some((mon) => mon.varies),
+  // three and more in the grass or in a cave are the main thing of a place
+  isBig: method === 'walk' && mons.length > 2 && !isPhone.value,
+})))
+
+/**
+ * `[{ columns, groups }]`. A group with fewer tiles than a row holds shares it with others that fill it up, and the order of
+ * the groups on the page is that in the document.
+ */
+const listRows = computed(() => {
+  const capacity = isPhone.value ? 1 : Math.min(3, Math.max(1, perRow(345)))
+  const rows = []
+  const left = [...groups.value]
+  while (left.length) {
+    const row = [left.shift()]
+    let room = row[0].isBig ? 0 : capacity - row[0].mons.length
+    while (room > 0) {
+      const fits = left.filter((group) => !group.isBig && group.mons.length <= room)
+      const next = fits.find((group) => group.mons.length === room) ?? fits[0]
+      if (!next) break
+      left.splice(left.indexOf(next), 1)
+      row.push(next)
+      room -= next.mons.length
+    }
+    const columns = row.reduce((sum, group) => sum + group.mons.length, 0)
+    rows.push({ columns, groups: row.map((group) => ({ ...group, ...tilesOf(group, columns, capacity) })) })
+  }
+  return rows
+})
+
+const isTrade = (method) => method === 'npc-trade'
+
+/** How large the tiles of a group are: `look`, and for each one how many stand in its line. */
+function tilesOf({ method, mons, isBig }, columns, capacity) {
+  if (isBig) return { look: 'big', perLine: linesOf(mons.length, Math.min(6, Math.max(2, perRow(190)))) }
+  if (columns === 1 && !isPhone.value && (groups.value.length === 1 || isTrade(method))) return { look: 'feature', perLine: [1] }
+  return { look: 'row', perLine: linesOf(mons.length, capacity) }
+}
+
+/** Splits `n` tiles into full lines of nearly the same length, the shorter ones first: 7 of at most 6 → 3, 3, 3, 4, 4, 4, 4. */
+function linesOf(n, most) {
+  const lines = Math.ceil(n / most)
+  return Array.from({ length: lines }, (_, i) => Math.floor((n + i) / lines)).flatMap((length) => Array(length).fill(length))
+}
+const basis = (length) => `calc((100% - ${(length - 1) * gap.value}px) / ${length} - 1px)`
+
+// "Wild on Route 119", but "Wild in Fiery Path": that is a cave
+const isOn = ({ kind, label }) => !['cave', 'forest'].includes(kind) && /\b(Route|Road|Path|Pass|Bridge|Islands?|Beach|Brink|Rock)\b/.test(label)
+const wildKey = computed(() => (isOn(selected.value) ? 'map.wildOn' : 'map.wildIn'))
+const wildSizes = computed(() => {
+  const { label } = selected.value
+  return { '--line': lineEm(t(wildKey.value, { place: label })), '--label': Math.max(lineEm(t(wildKey.value, { place: '' })), lineEm(label)) }
+})
 </script>
 
 <template>
-  <div class="wrap py-6">
-    <PageHeader :title="t('map.title')" :accent="t('map.accent')">
-      {{ t('map.subtitle') }}
-      <template #actions>
-        <GameTabs :game="game" />
-      </template>
-    </PageHeader>
+  <div>
+    <Band
+      :title="t('nav.map')"
+      art="latias"
+      art-class="-top-3 -right-11 w-[min(200px,51vw)] sm:-top-6 sm:-right-1 sm:w-68 md:right-1 lg:-top-2 lg:right-113 lg:w-60 xl:-top-5 xl:right-119 xl:w-93 min-[90rem]:-top-9 min-[90rem]:right-123 min-[90rem]:w-101"
+    >
+      <span class="sm:hidden">{{ t('map.leadTap') }}</span>
+      <span class="block max-w-80 max-sm:hidden md:max-lg:max-w-none xl:max-w-85 min-[90rem]:max-w-none">{{ t('map.lead', { region: maps[region].label }) }}</span>
+      <template #side><GameCovers :game="game" /></template>
+    </Band>
 
-    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <section class="animate-fadeup min-w-0 rounded-2xl border border-line bg-surface-1 p-4" style="animation-delay: 60ms">
-        <RegionMap
-          :map="maps[region]"
-          :selected="selected?.slug"
-          @select="pickPlace($event.slug)"
-        />
-        <div v-if="offMap.length" class="mt-3 border-t border-line pt-3">
-          <h2 class="eyebrow">{{ t('map.offMap') }}</h2>
-          <div class="mt-2 flex flex-wrap gap-1.5">
-            <Chip
-              v-for="o in offMap" :key="o.slug"
-              :pressed="selected?.slug === o.slug"
-              @click="pickPlace(o.slug)"
-            >{{ o.label }}</Chip>
+    <div class="wrap pb-10 sm:pt-6.5 sm:pb-18">
+      <div ref="content" />
+      <RegionMap :map="maps[region]" :selected="selected?.slug" :sprite-set="spriteSet" @select="pickPlace($event.slug)">
+        <template #head="{ width: seaWidth, isWide }">
+          <div
+            v-if="seaWidth"
+            class="relative z-1 flex"
+            :class="isWide ? 'min-h-32.25 items-end gap-6.5 pt-8 pr-3.5 pl-6' : 'flex-col gap-2 px-4 pt-6'"
+          >
+            <h2
+              class="flex shrink-0 items-end font-display leading-[0.78] whitespace-nowrap"
+              :class="[selected ? 'text-accent' : 'text-white', { 'min-h-24.25': isWide }]"
+              :style="{ fontSize: `${nameSize(seaWidth, isWide)}px` }"
+            >{{ headName }}</h2>
+            <p v-if="!selected" class="max-w-110 text-base leading-[1.45] font-medium text-pretty sm:text-[1.1875rem]" :class="{ '-mb-1.5': isWide }">{{ t('map.selectHint') }}</p>
+            <template v-else-if="placeRows.length">
+              <div
+                v-for="line in [lineUp(seaWidth, isWide)]"
+                :key="line.box"
+                aria-hidden="true"
+                class="grid min-w-0 flex-1 items-end justify-items-center"
+                :class="{ '-mt-8': isWide, 'justify-end': isWide && line.box > SPRITE }"
+                :style="{
+                  gridTemplateColumns: `repeat(${line.columns}, ${isWide && line.box > SPRITE ? `${line.box}px` : 'minmax(0, 1fr)'})`,
+                  gridAutoRows: isWide || line.box > SPRITE ? null : '58px',
+                }"
+              >
+                <GameSprite v-for="row in line.rows" :key="row.slug" :set="spriteSet" :slug="row.slug" :box="line.box" />
+                <span v-if="line.more" class="self-center font-display text-[2.125rem]">+{{ line.more }}</span>
+              </div>
+            </template>
           </div>
+        </template>
+
+        <template #beside>
+          <div v-if="offMap.length" class="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full sm:gap-4">
+            <span class="text-sm whitespace-nowrap text-soft sm:text-[0.96875rem]">{{ t('map.offMap') }}</span>
+            <button
+              v-for="place in offMap"
+              :key="place.slug"
+              type="button"
+              :aria-pressed="selected?.slug === place.slug"
+              class="press flex h-14 max-w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg pr-4 pl-1.5 text-base leading-tight font-bold max-sm:grow"
+              :class="selected?.slug === place.slug ? 'on-accent' : 'bg-panel'"
+              @click="pickPlace(place.slug)"
+            >
+              <GameSprite v-for="row in place.rows" :key="row.slug" :set="spriteSet" :slug="row.slug" :box="SPRITE" class="-mx-1.5" />
+              <span class="ml-3">{{ place.label }}</span>
+            </button>
+          </div>
+          <Skeleton v-else-if="!failed" :w="240" :h="56" :rounded="8" />
+        </template>
+      </RegionMap>
+
+      <section v-if="selected" ref="placeSection" class="mt-10 flex scroll-mt-5 flex-col gap-6.5 sm:mt-14 sm:gap-8.5">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <!-- the switch goes below a name that would get too small beside it -->
+          <div class="wild @container min-w-0 grow" :style="wildSizes">
+            <h2 class="font-display leading-[0.8]">
+              <template v-if="!selected.kind">{{ selected.label }}</template>
+              <i18n-t v-else :keypath="wildKey" tag="span" scope="global">
+                <template #place><span class="whitespace-nowrap max-sm:block">{{ selected.label }}</span></template>
+              </i18n-t>
+            </h2>
+          </div>
+          <Segmented
+            v-if="versions.length"
+            v-model="version"
+            :options="versions"
+            :label="t('map.versionLabel')"
+            class="max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0.9375rem] max-[359px]:[&_button]:px-2 max-[359px]:[&_button]:text-[0.8125rem]"
+          />
+          <Skeleton v-else-if="!loaded && !failed" :w="300" :h="52" :rounded="8" />
         </div>
-      </section>
 
-      <Sheet
-        :open="!!selected"
-        :title="selected?.label ?? t('map.selectTitle')"
-        :close-label="t('common.close')"
-        :content-key="selected?.slug"
-        keep-when-cached
-        class="animate-fadeup min-w-0 rounded-2xl border border-line bg-surface-1 p-5"
-        style="animation-delay: 100ms"
-        @close="onSheetClose"
-      >
-        <div v-if="!selected" class="grid h-full min-h-60 place-items-center text-center">
-          <div>
-            <p class="font-display text-base uppercase tracking-[1px] text-muted">{{ t('map.selectTitle') }}</p>
-            <p class="mx-auto mt-2 max-w-60 text-sm text-dim text-pretty">{{ t('map.selectHint') }}</p>
-          </div>
+        <div v-if="failed" class="on-panel rounded-[10px]">
+          <EmptyState :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
+            <template #picture><img :src="porygon2" alt="" width="128" height="128" class="pixelated" /></template>
+            <template #actions><Btn primary :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn></template>
+          </EmptyState>
+        </div>
+
+        <div v-else-if="!loaded" aria-busy="true" class="grid gap-2.5 sm:grid-cols-3 sm:gap-3.5">
+          <p class="sr-only">{{ t('common.loading') }}</p>
+          <Skeleton v-for="i in 6" :key="i" :h="isPhone ? 96 : 200" :rounded="8" />
+        </div>
+
+        <div v-else-if="!placeRows.length" class="on-panel rounded-[10px]">
+          <EmptyState :title="t('map.none', { game: GAMES[version].label })">
+            <template #picture><img :src="snorlax" alt="" width="128" height="128" class="pixelated" /></template>
+          </EmptyState>
         </div>
 
         <template v-else>
-          <!-- on a phone the sheet's own header carries the name -->
-          <h2 class="mb-4 font-display text-2xl text-ink max-sm:hidden">{{ selected.label }}</h2>
-
-          <EmptyState v-if="failed" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
-            <template #actions>
-              <button
-                type="button"
-                :disabled="loading"
-                :aria-busy="loading"
-                class="inline-flex h-10 items-center rounded-lg border border-line-strong bg-surface-2 px-4 font-display text-base uppercase tracking-[1px] text-ink transition-colors duration-(--dur-1) hover:border-dexglow active:translate-y-px disabled:opacity-60"
-                @click="load"
-              >{{ t('common.retry') }}</button>
-            </template>
-          </EmptyState>
-
-          <div v-else-if="!groups" aria-busy="true" class="space-y-2">
-            <p class="sr-only">{{ t('common.loading') }}</p>
-            <Skeleton w="40%" :h="14" />
-            <Skeleton v-for="i in 4" :key="i" :h="66" :rounded="8" />
-          </div>
-
-          <EmptyState v-else-if="!groups.length" :title="t('map.none', { game: GAMES[game].label })" />
-
-          <div v-else class="scrollbar-thin space-y-5 sm:max-h-150 sm:overflow-y-auto sm:pr-1">
-            <section v-for="g in groups" :key="g.version">
-              <h3
-                :data-game="g.version"
-                class="sticky top-0 z-10 flex items-baseline gap-2 bg-surface-1 py-1 font-display text-base uppercase tracking-[1px] text-game-ink"
-              >
-                {{ GAMES[g.version].label }} <span class="num text-xs text-dim">{{ g.mons.length }}</span>
+          <div
+            v-for="(line, i) in listRows"
+            :key="i"
+            class="grid gap-x-3.5 gap-y-6.5"
+            :style="{ gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : `repeat(${line.columns}, minmax(0, 1fr))` }"
+          >
+            <div
+              v-for="group in line.groups"
+              :key="group.method"
+              class="flex min-w-0 flex-col gap-2.5 sm:gap-3"
+              :style="{ gridColumn: isPhone ? null : `span ${group.mons.length}` }"
+            >
+              <h3 class="flex items-center gap-2.5 font-display text-[2rem] sm:text-4xl">
+                <Icon :name="group.way.icon" :size="isPhone ? 24 : 27" />{{ t(group.way.key) }}
               </h3>
-              <ul class="mt-1.5 space-y-1.5">
-                <li v-for="mon in g.mons" :key="mon.row.id">
-                  <RouterLink
+              <ul class="flex flex-1 flex-wrap" :style="{ gap: `${gap}px` }">
+                <li v-for="(mon, n) in group.mons" :key="mon.id" class="min-w-0" :style="{ flex: `1 1 ${basis(group.perLine[n])}` }">
+                  <EncounterTile
                     :to="pokemonPath(game, mon.row)"
-                    class="flex items-center gap-2 rounded-lg border border-line bg-bg/40 py-0.5 pl-1 pr-2.5 transition-colors hover:border-line2 hover:bg-surface-2"
-                  >
-                    <SpriteImg :src="spriteUrl(mon.row.id, 'gen3')" alt="" />
-                    <div class="min-w-0">
-                      <p class="text-sm font-medium text-ink">
-                        <span class="num mr-1 text-xs text-dim">{{ dexNo(mon.row.id) }}</span>{{ nameOf(mon.row) }}
-                      </p>
-                      <ul class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted tabular-nums">
-                        <li v-for="(m, i) in mon.methods" :key="i" class="flex items-center gap-1">
-                          <Icon v-if="METHOD_ICON_NAMES[m.method]" :name="METHOD_ICON_NAMES[m.method]" class="text-dim" />
-                          {{ methodLabel(m.method) }} · {{ encounterText(m) }}
-                        </li>
-                      </ul>
-                    </div>
-                  </RouterLink>
+                    :row="mon.row"
+                    :sprite-set="spriteSet"
+                    :mon="mon"
+                    :look="group.look"
+                    :spare="group.spare"
+                    :name-only="isTrade(group.method)"
+                  />
                 </li>
               </ul>
-            </section>
+            </div>
           </div>
         </template>
-      </Sheet>
+      </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* On a phone "Wild on" and the name of the place are two lines of the same size. */
+.wild { flex-basis: 100%; }
+.wild h2 { font-size: min(5.5rem, 100cqi / var(--label)); }
+@media (width >= 40rem) {
+  .wild { flex-basis: min(100%, var(--line) * 3.75rem); }
+  .wild h2 { font-size: min(5.25rem, 100cqi / var(--line)); }
+}
+</style>

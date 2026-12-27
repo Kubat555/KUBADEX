@@ -74,11 +74,12 @@ export function areaName({ slug, location, en }, placeSlug) {
 }
 
 /**
- * The Pokémon of a place by method: `[{ method, many, mons: [{ id, min, max, chance, area }] }]`, the methods that can be
- * repeated first, the Pokémon with the best chance first. `slugs` are the locationsOf() the place.
+ * The Pokémon of a place by method: `[{ method, many, mons: [{ id, min, max, chance, area, varies }] }]`, the methods that can
+ * be repeated first, the Pokémon with the best chance first. `slugs` are the locationsOf() the place.
  *
  * `many`: the method has tables in several areas. Then the levels are those of all of them, the chance is that of the area where
- * the Pokémon is most common, and `area` is the areaName() of that one: "Lv 14–40, up to 65%, back".
+ * the Pokémon is most common, and `area` is the areaName() of that one: "Lv 14–40, up to 65%, back". `varies`: the chance is not
+ * the same in all of these areas; only then "up to" is true.
  */
 export function atPlace(file, slugs) {
   const methods = new Map()
@@ -94,16 +95,20 @@ export function atPlace(file, slugs) {
         ...best,
         min: Math.min(mon.min, known?.min ?? mon.min),
         max: Math.max(mon.max, known?.max ?? mon.max),
+        chances: [...(known?.chances ?? []), mon.chance],
       })
     }
   }
   const order = [...new Set([...REPEATABLE_METHODS, ...methods.keys()])].filter((method) => methods.has(method))
   return order.map((method) => {
     const { tables, mons } = methods.get(method)
+    const many = tables > 1 && REPEATABLE_METHODS.includes(method)
     return {
       method,
-      many: tables > 1 && REPEATABLE_METHODS.includes(method),
-      mons: [...mons.values()].sort((a, b) => b.chance - a.chance),
+      many,
+      mons: [...mons.values()]
+        .map(({ chances, ...mon }) => ({ ...mon, varies: many && (chances.length < tables || new Set(chances).size > 1) }))
+        .sort((a, b) => b.chance - a.chance),
     }
   })
 }
