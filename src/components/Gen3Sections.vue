@@ -203,6 +203,8 @@ const notWildTile = computed(() => {
 const evYield = computed(() => (
   Object.entries(props.entry.training.evYield).map(([stat, n]) => `${n} ${t(`stats.${stat}`)}`).join(', ') || '–'
 ))
+// v1 has the words of the source, "Humanshape" or "No Eggs"
+const eggGroup = (word) => t(`pokemon.training.eggGroup.${word.toLowerCase().replace(' ', '-')}`)
 const facts = computed(() => {
   const { training, baseExp } = props.entry
   return [
@@ -211,7 +213,7 @@ const facts = computed(() => {
     { label: 'evYield', value: evYield.value },
     { label: 'happiness', value: training.baseHappiness },
     { label: 'growth', value: training.growthRate },
-    { label: 'eggGroups', value: training.eggGroups.join(', ') || '–' },
+    { label: 'eggGroups', value: training.eggGroups.map(eggGroup).join(', ') || '–' },
     { label: 'hatchSteps', value: `~${num.value.format(training.hatchSteps)}` },
   ].map((fact) => ({ ...fact, value: String(fact.value) }))
 })
