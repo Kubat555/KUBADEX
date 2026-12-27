@@ -244,6 +244,9 @@ const sortOptions = computed(() => SORTS.map((value) => ({ value, label: sortLab
 
 const genName = (gen) => t('shelf.generation', { n: GENERATIONS[gen - 1] })
 const hasGens = computed(() => filters.value.dex === 'national') // the only list with a filter by generation
+// The lists of Generations I and II have only Sort. A row of its own would be empty but for one button, so there search, Sort,
+// "found", Reset and Random share one row from 640px.
+const isShort = computed(() => !isPhone.value && !hasForms && !hasGens.value)
 const gens = computed(() => (hasGens.value && pokedex.value ? [...new Set(species.value.map(({ row }) => genOf(row)))].sort() : []))
 // `label`: the whole name in the list of the system, only the numeral in the row of buttons on a phone
 const genOptions = (label) => [
@@ -284,10 +287,11 @@ const activeFilters = computed(() => {
 
     <div class="wrap pt-4.5 pb-10 sm:pt-6.5 sm:pb-18">
       <section :aria-label="t('pokedex.filters')" class="mb-4 flex flex-col gap-3 sm:mb-5.5">
-        <!-- A phone: the search and two buttons, under them the active filters. From 640px two rows, and one as soon as all fit. -->
+        <!-- A phone: the search and two buttons, under them the active filters. From 640px two rows, and one as soon as all fit:
+             at once in the lists that have only Sort. -->
         <div
-          class="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-2.5"
-          :class="hasGens ? 'xl:flex' : 'lg:flex'"
+          class="flex flex-wrap items-center gap-2 sm:gap-2.5"
+          :class="isShort ? 'sm:flex-nowrap' : ['sm:grid sm:grid-cols-[minmax(0,1fr)_auto]', hasGens ? 'xl:flex' : 'lg:flex']"
         >
           <SearchField
             v-model="searchText"
@@ -295,6 +299,7 @@ const activeFilters = computed(() => {
             :label="t('pokedex.search')"
             :placeholder="t('pokedex.searchPlaceholder')"
             class="flex-1 max-sm:min-w-40 max-sm:[&_input]:pr-1.5 max-sm:[&_input]:pl-9.5 max-sm:[&_input]:placeholder:text-[0.9375rem] lg:flex-[0_1_18rem] min-[90rem]:basis-85"
+            :class="{ 'sm:flex-[0_1_15rem]': isShort }"
           />
           <template v-if="isPhone">
             <button
@@ -320,7 +325,7 @@ const activeFilters = computed(() => {
                the row takes no place without filters, but stays in the page, or its first number would not be read out. -->
           <div
             class="flex flex-wrap items-center gap-2 max-sm:basis-full sm:col-span-full sm:gap-2.5"
-            :class="[hasGens ? 'xl:contents' : 'lg:contents', isPhone ? { 'sr-only': !hasFilters } : 'order-1']"
+            :class="[isShort ? 'sm:contents' : hasGens ? 'xl:contents' : 'lg:contents', isPhone ? { 'sr-only': !hasFilters } : 'order-1']"
           >
             <template v-if="isPhone">
               <!-- 36px high, but a finger has 44 -->
@@ -335,7 +340,7 @@ const activeFilters = computed(() => {
               >{{ label }}<Icon name="close" :size="16" /></button>
             </template>
             <template v-else>
-              <Choice :model-value="filters.sort" :options="sortOptions" :label="t('pokedex.sort')" :class="{ 'max-md:*:first:sr-only': hasGens }" @update:model-value="(sort) => set({ sort })" />
+              <Choice :model-value="filters.sort" :options="sortOptions" :label="t('pokedex.sort')" :class="{ 'max-md:*:first:sr-only': hasGens || isShort }" @update:model-value="(sort) => set({ sort })" />
               <Choice
                 v-if="hasGens"
                 :model-value="filters.gen"
@@ -364,7 +369,7 @@ const activeFilters = computed(() => {
             :title="t('pokedex.randomHint')"
             class="press inline-flex h-12 shrink-0 cursor-pointer items-center gap-2.25 rounded-lg bg-control px-4 text-base font-semibold whitespace-nowrap"
             @click="goRandom"
-          ><Icon name="dice" />{{ t('pokedex.random') }}</button>
+          ><Icon name="dice" /><span :class="{ 'max-md:sr-only': isShort }">{{ t('pokedex.random') }}</span></button>
         </div>
 
         <!-- one line where it fits; with a large font size in the browser it wraps at any width -->
