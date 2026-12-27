@@ -1,7 +1,7 @@
 <script setup>
 // "Who's that Pokémon?": the Pokémon of the day first, then endless bonus rounds. Always the 386 Pokémon of Generations
 // I–III, whatever the game: the same one for everybody on a given day.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { loadEntry, loadRows } from '../lib/api'
 import { eraRows, pickRow } from '../lib/gameDex'
@@ -9,14 +9,16 @@ import { nameOf } from '../lib/names'
 import { pokemonPath } from '../lib/paths'
 import { isGuessCorrect, normalize } from '../lib/search'
 import { readJSON, writeJSON } from '../lib/storage'
+import { lineEm, wordEm } from '../lib/titleSize'
 import TypeBadge from './TypeBadge.vue'
+import Btn from './ui/Btn.vue'
 import Icon from './ui/Icon.vue'
-import Skeleton from './ui/Skeleton.vue'
 
 // the game that the answer opens in
 const props = defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
+const titleId = useId()
 
 const MEDIA = `${import.meta.env.BASE_URL}media/v2/`
 
@@ -189,124 +191,109 @@ function playCry() {
   audio.addEventListener('error', () => (crying.value = false))
   audio.play().catch(() => (crying.value = false))
 }
+
+const brokenArt = ref(null) // slug of the picture that did not come: a question mark stands for it
 </script>
 
 <template>
-  <div class="relative flex min-w-0 items-center gap-3 rounded-xl border border-line bg-bg p-3 shadow-[inset_0_2px_12px_rgb(0_0_0/0.55)] sm:gap-4">
-    <!-- the streak sits in the screen's corner like a game HUD, so the caption next to the art stays one line -->
-    <p
-      v-if="streak >= 2"
-      class="absolute top-2 left-2 z-10 inline-flex items-center gap-0.5 rounded bg-bg/85 px-1 text-accent"
-      :title="t('wtp.streak', { n: streak })"
-    >
-      <Icon name="flame" />
-      <span class="num text-xs" aria-hidden="true">×{{ streak }}</span>
-      <span class="sr-only">{{ t('wtp.streak', { n: streak }) }}</span>
-    </p>
-    <component
-      :is="featured && revealed ? 'router-link' : 'div'"
-      :to="featured && revealed ? answerPath : undefined"
-      :tabindex="featured && revealed ? -1 : undefined"
-      class="group grid size-20 shrink-0 place-items-center sm:size-28"
-    >
-      <img
-        v-if="featured"
-        :src="`${MEDIA}art/${featured.slug}.avif`"
-        :alt="revealed ? nameOf(featured) : '???'"
-        class="size-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition-[scale,filter] duration-(--dur-4)"
-        :class="revealed ? 'group-hover:scale-110' : 'brightness-0 invert'"
-        draggable="false"
-      />
-      <Skeleton v-else-if="!failed" :w="56" :h="56" rounded="50%" />
-    </component>
+  <section class="on-accent" :aria-labelledby="titleId">
+    <div class="wrap flex flex-col gap-4.5 pt-8 pb-9 sm:flex-row sm:items-center sm:gap-8 sm:py-9 md:min-h-84.5 md:gap-10 md:py-11 lg:gap-18">
+      <!-- The same box while it loads, as a silhouette and as the answer: nothing jumps. The negative margin is the empty edge
+           of every artwork. -->
+      <component
+        :is="featured && revealed ? 'router-link' : 'div'"
+        :to="featured && revealed ? answerPath : undefined"
+        :tabindex="featured && revealed ? -1 : undefined"
+        class="group m-[-10px] grid size-[210px] shrink-0 place-items-center md:m-[-13px] md:size-[276px]"
+      >
+        <img
+          v-if="featured && brokenArt !== featured.slug"
+          :src="`${MEDIA}art/${featured.slug}.avif`"
+          :alt="revealed ? nameOf(featured) : '???'"
+          width="475"
+          height="475"
+          loading="lazy"
+          class="size-full object-contain transition-[scale,filter] duration-(--dur-4) select-none"
+          :class="revealed ? 'group-hover:scale-105' : 'brightness-0'"
+          draggable="false"
+          @error="brokenArt = featured.slug"
+        />
+        <span v-else aria-hidden="true" class="font-display text-[190px] leading-[0.8] md:text-[250px]">?</span>
+      </component>
 
-    <!-- Fixed sizes keep the card from jumping between loading, quiz and answer: a phone gives the column
-         the answer's height (88px, sprite 80px), wider screens a fixed width next to the 112px art. -->
-    <div class="flex min-h-22 min-w-0 flex-1 flex-col justify-center sm:min-h-0 sm:w-56 sm:flex-none">
-      <p
-        class="font-display text-base leading-5 uppercase"
-        :class="!revealed ? 'text-lens' : solved ? 'text-good' : 'text-dim'"
-      >{{ !revealed ? t('wtp.title') : solved ? t('wtp.solved') : t('wtp.gaveUp') }}</p>
+      <div class="@container flex w-full min-w-0 flex-1 flex-col items-start gap-4.5">
+        <h2 v-if="!featured || !revealed" :id="titleId" class="title-fit font-display text-balance [--max:3.625rem] sm:[--max:4.75rem] md:[--max:6rem]" :style="{ '--em': wordEm(t('wtp.title')) }">{{ t('wtp.title') }}</h2>
+        <h2 v-else :id="titleId" class="w-full">
+          <span class="mb-2 block text-lg leading-normal font-bold" :class="solved ? 'text-(--right)' : 'text-(--quiet)'">{{ t(solved ? 'wtp.solved' : 'wtp.gaveUp') }}</span>
+          <RouterLink
+            :to="answerPath"
+            class="title-fit block w-fit font-display decoration-[0.06em] underline-offset-[0.08em] [--max:4.5rem] hover:underline md:[--max:6rem]"
+            :style="{ '--em': lineEm(`${nameOf(featured)}!`) }"
+          >{{ nameOf(featured) }}<span v-if="solved">!</span></RouterLink>
+        </h2>
 
-      <template v-if="failed">
-        <p class="mt-1 text-xs text-muted">{{ t('errors.loadFailed') }}</p>
-        <button
-          type="button"
-          :disabled="loading"
-          :aria-busy="loading"
-          class="mt-1.5 h-8 self-start rounded-lg border border-line-strong px-2.5 font-display text-base text-ink uppercase transition-colors duration-(--dur-1) hover:border-dexglow active:translate-y-px disabled:opacity-60"
-          @click="load"
-        >{{ t('common.retry') }}</button>
-      </template>
+        <template v-if="failed">
+          <p class="text-[1.0625rem] font-medium">{{ t('errors.loadFailed') }}. {{ t('errors.loadFailedHint') }}</p>
+          <Btn :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn>
+        </template>
 
-      <!-- the Pokémon are still loading -->
-      <Skeleton v-else-if="!featured" :h="40" :rounded="8" class="mt-1.5" />
+        <!-- the Pokémon are still loading: as high as the quiz -->
+        <p v-else-if="!featured" class="min-h-26.5 text-[1.0625rem] font-medium">{{ t('common.loading') }}</p>
 
-      <!-- unsolved: the quiz -->
-      <template v-else-if="!revealed">
-        <form :key="wrongShake" class="mt-1.5 flex gap-1.5" :class="wrongShake ? 'shake' : ''" @submit.prevent="submitGuess">
-          <input
-            v-model="guess"
-            type="text"
-            autocomplete="off"
-            :aria-label="t('wtp.guessLabel')"
-            :placeholder="t('wtp.placeholder')"
-            class="h-10 w-full min-w-0 rounded-lg border border-line-strong bg-surface-1 px-2.5 text-base text-ink placeholder:text-dim focus:border-lens sm:text-sm"
-          />
-          <button
-            type="submit"
-            class="h-10 shrink-0 rounded-lg border border-lens/50 px-3 font-display text-base uppercase tracking-[1px] text-lens transition-colors duration-(--dur-1) hover:bg-lens/10 active:translate-y-px"
-          >{{ t('wtp.submit') }}</button>
-        </form>
-        <p v-if="guessMsg" :key="`msg-${wrongShake}`" role="alert" class="mt-1 text-xs text-bad">{{ t(guessMsg) }}</p>
-        <p v-else-if="!misses" class="mt-1 text-xs text-dim">{{ t('wtp.range') }}</p>
-        <div v-if="misses >= 1" class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span class="eyebrow">{{ t('wtp.hint') }}</span>
-          <TypeBadge v-for="type in featured.types" :key="type" :type="type" size="sm" />
-          <span v-if="misses >= 2" class="truncate text-xs text-muted">{{ genus }}</span>
-        </div>
-        <button
-          v-if="misses >= 3"
-          type="button"
-          class="mt-1.5 self-start text-xs text-muted underline decoration-line2 hover:text-ink"
-          @click="giveUp"
-        >{{ t('wtp.giveUp') }}</button>
-      </template>
+        <!-- unsolved: the quiz -->
+        <template v-else-if="!revealed">
+          <form :key="wrongShake" class="flex w-full flex-wrap items-center gap-x-5 gap-y-1" :class="wrongShake ? 'shake' : ''" @submit.prevent="submitGuess">
+            <div class="flex w-full max-w-full gap-2.5 sm:w-auto">
+              <input
+                v-model="guess"
+                type="text"
+                autocomplete="off"
+                :aria-label="t('wtp.guessLabel')"
+                :placeholder="t('wtp.placeholder')"
+                class="h-13 w-full min-w-0 rounded-lg border-2 border-on-light bg-white px-4 text-[1.0625rem] text-on-light scheme-light placeholder:text-on-light/65 sm:w-80"
+              />
+              <Btn type="submit">{{ t('wtp.submit') }}</Btn>
+            </div>
+            <button v-if="misses >= 3" type="button" class="min-h-11 cursor-pointer text-base font-semibold underline underline-offset-3" @click="giveUp">{{ t('wtp.giveUp') }}</button>
+          </form>
+          <div class="flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2.5 text-base font-semibold">
+            <p v-if="guessMsg" :key="`msg-${wrongShake}`" role="alert" class="text-(--wrong)">{{ t(guessMsg) }}</p>
+            <p v-else-if="!misses" class="text-(--quiet)">{{ t('wtp.range') }}</p>
+            <div v-if="misses >= 1" class="flex flex-wrap items-center gap-2">
+              <span class="text-(--quiet)">{{ t('wtp.hint') }}</span>
+              <TypeBadge v-for="type in featured.types" :key="type" :type="type" size="sm" />
+              <span v-if="misses >= 2">{{ genus }}</span>
+            </div>
+            <p v-if="streak >= 2" class="flex items-center gap-1.5"><Icon name="flame" />{{ t('wtp.streak', { n: streak }) }}</p>
+          </div>
+        </template>
 
-      <!-- revealed -->
-      <template v-else>
-        <RouterLink
-          :to="answerPath"
-          class="block truncate font-display text-2xl leading-7 text-ink transition-colors duration-(--dur-1) hover:text-dexglow"
-        >{{ nameOf(featured) }}<span v-if="solved">!</span></RouterLink>
-        <div class="mt-1 hidden min-w-0 items-center gap-1.5 sm:flex">
-          <TypeBadge v-for="type in featured.types" :key="type" :type="type" size="sm" />
-          <span class="truncate text-xs text-muted">{{ genus }}</span>
-        </div>
-        <!-- a phone shows the cry button as the speaker icon alone, so both buttons fit one row from 360px -->
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            class="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border font-display text-base uppercase transition-colors duration-(--dur-1) active:translate-y-px sm:w-auto sm:px-2.5"
-            :class="crying ? 'border-dex bg-dex/15 text-dexglow' : 'border-line-strong text-muted hover:border-dexglow hover:text-ink'"
-            @click="playCry"
-          >
-            <Icon name="sound" /><span class="sr-only sm:not-sr-only">{{ t('wtp.cry') }}</span>
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-lens/50 px-2.5 font-display text-base uppercase whitespace-nowrap text-lens transition-colors duration-(--dur-1) hover:bg-lens/10 active:translate-y-px"
-            @click="playAgain"
-          >
-            <Icon name="dice" />{{ t('wtp.playAgain') }}
-          </button>
-        </div>
-      </template>
+        <!-- revealed -->
+        <template v-else>
+          <div class="flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2.5 text-base font-semibold">
+            <div class="flex flex-wrap items-center gap-2">
+              <TypeBadge v-for="type in featured.types" :key="type" :type="type" size="sm" />
+              <span>{{ genus }}</span>
+            </div>
+            <p v-if="streak >= 2" class="flex items-center gap-1.5"><Icon name="flame" />{{ t('wtp.streak', { n: streak }) }}</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <Btn @click="playCry"><Icon name="sound" :class="{ 'text-accent': crying }" />{{ t('wtp.cry') }}</Btn>
+            <Btn @click="playAgain"><Icon name="dice" />{{ t('wtp.playAgain') }}</Btn>
+          </div>
+        </template>
+      </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
+/* texts that can be read on yellow, at least 5:1 */
+section {
+  --wrong: #a12208;
+  --right: #1f5c2b;
+  --quiet: #5a4700;
+}
 .shake {
   animation: shake 0.4s ease;
 }

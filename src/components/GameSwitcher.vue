@@ -1,13 +1,14 @@
 <script setup>
-// The dialog that changes the game: the same shelf as on the home page, opened at the current cartridge. A cartridge leads to
-// the same screen in its game: the Pokédex, this Pokémon, or the tool if that game has it.
+// The window that changes the game: the same wall as on the home page, opened at the current game. A cover leads to the same
+// screen in its game: the Pokédex, this Pokémon, or the tool if that game has it.
 // Phone: full screen. Wider: a panel; a click outside it closes. The parent owns `open`.
-import { nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { sameRouteIn } from '../lib/paths'
+import { lineEm } from '../lib/titleSize'
 import { usePrefsStore } from '../stores/prefs'
-import CartridgeShelf from './CartridgeShelf.vue'
+import GameWall from './GameWall.vue'
 import Icon from './ui/Icon.vue'
 
 const props = defineProps({
@@ -20,22 +21,25 @@ const { t } = useI18n()
 const route = useRoute()
 const prefs = usePrefsStore()
 const titleId = useId()
+const title = computed(() => t(props.current ? 'switcher.title' : 'switcher.choose'))
 const dialog = ref(null)
 const box = ref(null) // the part that scrolls
-const end = ref(null) // under the last cartridge
+const end = ref(null) // under the last game
 const hasMore = ref(false) // the end is below the edge
 
-watch(() => props.open, async (open) => {
-  if (!open) {
-    dialog.value.close() // the browser gives the focus back to the button that opened it
-    return
-  }
+watch(() => props.open, (open) => {
+  if (open) show()
+  else dialog.value.close() // the browser gives the focus back to the button that opened it
+})
+onMounted(() => props.open && show()) // a header that loads this window only for the first click mounts it open
+
+async function show() {
   dialog.value.showModal()
   await nextTick()
   const start = dialog.value.querySelector('a[aria-current]') ?? dialog.value.querySelector('a')
   start.focus({ preventScroll: true })
   start.scrollIntoView({ block: 'center' })
-})
+}
 
 watch(end, (el, _, onCleanup) => {
   hasMore.value = false
@@ -45,14 +49,14 @@ watch(end, (el, _, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
-// The cartridge is a link and opens the page itself. That of the current game leads to this very page, so the dialog cannot
-// wait for the page to change.
+// The cover is a link and opens the page itself. That of the current game leads to this very page, so the window cannot wait
+// for the page to change.
 function pick(game) {
   prefs.choose(game)
   emit('close')
 }
 
-// leaving the page another way (Back, the search over this dialog) closes it too
+// leaving the page another way (Back, the search over this window) closes it too
 watch(() => route.path, () => props.open && emit('close'))
 </script>
 
@@ -61,36 +65,47 @@ watch(() => route.path, () => props.open && emit('close'))
   <dialog
     ref="dialog"
     :aria-labelledby="titleId"
-    class="game-switcher fixed inset-0 m-0 size-full max-h-none max-w-none bg-transparent p-0 text-ink backdrop:bg-bg/80 sm:px-4 sm:pt-[8vh]"
+    class="game-switcher fixed inset-0 m-0 size-full max-h-none max-w-none place-items-center bg-transparent p-0 text-white backdrop:bg-ground/80 open:grid"
     @cancel.prevent="emit('close')"
     @close="open && emit('close')"
     @click.self="emit('close')"
   >
-    <div
-      class="relative flex h-full flex-col overflow-hidden bg-surface-1 sm:mx-auto sm:h-auto sm:max-h-[84vh] sm:max-w-295 sm:rounded-2xl sm:border sm:border-line-strong sm:shadow-[0_24px_60px_rgb(0_0_0/0.55)]"
-    >
-      <header class="flex h-14 shrink-0 items-center justify-between border-b border-line pr-1.5 pl-4 sm:pl-5">
-        <h2 :id="titleId" class="font-display text-base tracking-[1px] uppercase">{{ t(current ? 'switcher.title' : 'switcher.choose') }}</h2>
+    <div class="window on-panel relative flex size-full flex-col overflow-hidden sm:h-auto sm:rounded-[10px]">
+      <header class="on-stripes flex shrink-0 items-center gap-4 px-4 py-3.5 md:px-6 lg:gap-8 lg:py-5 lg:pr-6 lg:pl-7">
+        <div class="@container min-w-0 flex-1">
+          <h2
+            :id="titleId"
+            class="title-fit font-display leading-[0.8] whitespace-nowrap [--max:3.5rem] lg:[--max:5.25rem]"
+            :style="{ '--em': lineEm(title) }"
+          >{{ title }}</h2>
+        </div>
+        <p class="w-82.5 shrink-0 text-[1.0625rem] leading-[1.4] font-medium max-lg:hidden">{{ t('shelf.allHint') }}</p>
         <button
           type="button"
           :aria-label="t('common.close')"
-          class="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-(--dur-1) hover:text-ink active:translate-y-px"
+          class="close press grid size-12 shrink-0 cursor-pointer place-items-center rounded-lg bg-control lg:size-14"
           @click="emit('close')"
         >
-          <Icon name="close" />
+          <Icon name="close" :size="24" />
         </button>
       </header>
-      <div ref="box" class="min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
+      <div ref="box" class="scroll min-h-0 flex-1 scroll-pb-14 overflow-y-auto overscroll-contain px-4 pt-4.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-6 lg:px-7 lg:pt-6.5 lg:pb-4.5">
         <template v-if="open">
-          <CartridgeShelf :current="current" :to="(game) => sameRouteIn(route, game)" @pick="pick" />
+          <GameWall
+            class="wall grid-cols-4 gap-x-2 gap-y-3.5 text-[0.78rem] min-[480px]:grid-cols-6 sm:grid-cols-8 sm:gap-y-3 md:text-[0.8125rem] lg:auto-rows-fr lg:grid-cols-12 lg:gap-3 xl:text-sm"
+            :current="current"
+            :to="(game) => sameRouteIn(route, game)"
+            @pick="pick"
+          />
+          <p class="mt-4.5 text-[0.9375rem] leading-[1.45] text-pretty text-soft lg:hidden">{{ t('shelf.allHint') }}</p>
           <div ref="end" class="h-px" />
         </template>
       </div>
-      <!-- The edge can fall between two generations, where nothing is cut, and a Mac shows no scrollbar: without a sign the
-           shelf would look complete. -->
+      <!-- The edge can fall between two rows, where nothing is cut, and a Mac shows no scrollbar: without a sign the wall would
+           look complete. -->
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 flex h-14 items-end justify-center bg-linear-to-t from-surface-1 from-30% to-transparent pb-2 text-muted transition-opacity duration-(--dur-2)"
+        class="pointer-events-none absolute inset-x-0 bottom-0 flex h-14 items-end justify-center bg-linear-to-t from-panel from-30% to-transparent pb-2 transition-opacity duration-(--dur-2)"
         :class="{ 'opacity-0': !hasMore }"
       >
         <Icon name="chevron-down" />
@@ -100,6 +115,30 @@ watch(() => route.path, () => props.open && emit('close'))
 </template>
 
 <style>
-/* the page behind the open dialog does not scroll */
+/* the page behind the open window does not scroll */
 :root:has(.game-switcher[open]) { overflow: hidden; }
+</style>
+
+<style scoped>
+@media (width >= 640px) {
+  .game-switcher { padding: 16px; }
+  .window { max-height: calc(100dvh - 32px); }
+}
+@media (width >= 1280px) {
+  .game-switcher { padding-inline: 40px; }
+}
+/* All games without scrolling. The tiles are squares, so with twelve in a row 3px of width make 1px of height; the number is
+   what the rest of the window takes (its head, the names, the gaps). */
+@media (width >= 1024px) {
+  .window { width: min(100%, 1360px, max(960px, 300dvh - 970px)); }
+}
+@media (width >= 1024px) and (height < 720px) {
+  .game-switcher { padding-block: 8px; }
+  .window { width: min(100%, 1360px, max(960px, 300dvh - 740px)); max-height: calc(100dvh - 16px); }
+  header { padding-block: 12px; }
+  h2 { --max: 3.5rem; }
+  .close { width: 45px; height: 45px; }
+  .scroll { padding-block: 18px 14px; }
+  .wall { gap: 10px; font-size: 0.8125rem; }
+}
 </style>

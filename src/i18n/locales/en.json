@@ -45,7 +45,9 @@
   "shelf": {
     "all": "All generations",
     "allHint": "National has every Pokémon and form, with the rules of the latest games.",
-    "generation": "Generation {n}"
+    "generation": "Generation {n}",
+    "platforms": "{0} and {1}",
+    "national": "National, all games"
   },
   "switcher": {
     "title": "Change game",
