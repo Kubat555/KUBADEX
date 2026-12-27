@@ -70,7 +70,8 @@
     "dragon": "Dragon",
     "dark": "Dark",
     "steel": "Steel",
-    "fairy": "Fairy"
+    "fairy": "Fairy",
+    "unknown": "???"
   },
   "stats": {
     "hp": "HP",
@@ -88,6 +89,7 @@
     "machine": "TM and HM",
     "tutor": "Tutor",
     "egg": "Egg",
+    "light-ball-egg": "Light Ball Egg",
     "walk": "Grass / Cave",
     "surf": "Surfing",
     "old-rod": "Old Rod",
@@ -97,6 +99,7 @@
     "gift": "Gift",
     "gift-egg": "Gift Egg",
     "only-one": "Static",
+    "static": "Static",
     "feebas-tile-fishing": "Fishing, 6 hidden tiles",
     "seaweed": "Seaweed (dive)",
     "npc-trade": "In-game trade",
@@ -317,6 +320,8 @@
     "selectHint": "Pick a town, a route, a cave or a forest to see its wild Pokémon.",
     "none": "Nothing wild here in {game}",
     "encounter": "Lv {lv} · {chance}%",
+    "upTo": "up to {chance}%",
+    "upToArea": "up to {chance}%, {area}",
     "tipHint": "Click for encounters",
     "legend": {
       "city": "Town",
@@ -426,7 +431,7 @@
       "resist": "Resist / immune"
     },
     "availability": "Where to find them",
-    "availabilityHint": "In the Pokédex of the game or in its wild areas. Trades are not counted.",
+    "availabilityHint": "Caught, evolved or received in that game. Trades are not counted.",
     "available": "{name} — available",
     "unavailable": "{name} — not obtainable here (trade required)",
     "lead": "Six Pokémon against every type of attack.",

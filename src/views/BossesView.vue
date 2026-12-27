@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { loadIndex, spriteUrl } from '../lib/api'
 import { speciesPath } from '../lib/paths'
-import { defenseProfile } from '../lib/typeChart'
+import { defenseProfile, knownAbilities } from '../lib/typeChart'
 import { GAMES } from '../data/games'
 import bosses from '../data/bosses.json'
 import TypeBadge from '../components/TypeBadge.vue'
@@ -35,7 +35,7 @@ function bringTypes(team) {
   for (const member of team) {
     const types = indexById.value[member.id]?.types
     if (!types) continue
-    const profile = defenseProfile(types)
+    const profile = defenseProfile(types, undefined, knownAbilities(member.id))
     for (const [atk, mult] of Object.entries(profile))
       if (mult >= 2) score[atk] = (score[atk] ?? 0) + (mult === 4 ? 1.5 : 1)
   }

@@ -59,13 +59,17 @@ watch(
       const picked = list.map(rowOf)
       const [abilityNames, ...entries] = await Promise.all([loadAbilityNames(), ...picked.map(({ slug }) => loadEntry(slug))])
       if (token !== request) return
-      mons.value = picked.map((row, i) => ({
-        row,
-        stats: Object.fromEntries(STAT_ORDER.map((stat, at) => [stat, row.stats[at]])),
-        abilities: eraAbilities(entries[i], game).map(({ slug }) => abilityNames[slug]),
-        height: entries[i].height / 10, // the data count in decimetres and hectograms
-        weight: entries[i].weight / 10,
-      }))
+      mons.value = picked.map((row, i) => {
+        const abilities = eraAbilities(entries[i], game).map(({ slug }) => slug)
+        return {
+          row,
+          stats: Object.fromEntries(STAT_ORDER.map((stat, at) => [stat, row.stats[at]])),
+          abilities,
+          abilityNames: abilities.map((slug) => abilityNames[slug]),
+          height: entries[i].height / 10, // the data count in decimetres and hectograms
+          weight: entries[i].weight / 10,
+        }
+      })
     } finally {
       if (token === request) loading.value = false
     }
@@ -98,7 +102,7 @@ const ringPoints = (f) => axes.map((a) => axisPt(a, R * f)).join(' ')
 const monPoints = (m) =>
   axes.map((a) => axisPt(a, R * Math.min(1, m.stats[a.stat] / MAX))).join(' ')
 
-const profiles = computed(() => mons.value.map((m) => defenseProfile(m.row.types)))
+const profiles = computed(() => mons.value.map((m) => defenseProfile(m.row.types, undefined, m.abilities)))
 const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
 </script>
 
@@ -141,7 +145,7 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
             <p v-if="sublineOf(m.row)" class="text-xs text-muted">{{ sublineOf(m.row) }}</p>
           </RouterLink>
           <div class="mt-1.5 flex justify-center gap-1"><TypeBadge v-for="ty in m.row.types" :key="ty" :type="ty" size="sm" /></div>
-          <p class="mt-2 text-sm text-muted">{{ m.abilities.join(' / ') }}</p>
+          <p class="mt-2 text-sm text-muted">{{ m.abilityNames.join(' / ') }}</p>
           <p class="mt-1 text-xs text-dim tabular-nums">
             {{ t('stats.bst') }} <span class="num text-muted">{{ m.row.bst }}</span>
             · {{ t('compare.measures', { h: m.height, w: m.weight }) }}

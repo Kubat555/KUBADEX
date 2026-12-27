@@ -8,13 +8,13 @@ import Icon from './ui/Icon.vue'
 
 const props = defineProps({
   moves: { type: Array, required: true }, // [{ name, learn: { vg: [[method, level]] } }]
-  movedex: { type: Object, required: true },
+  movedex: { type: Object, required: true }, // loadMoves(versionGroup)
   versionGroup: { type: String, required: true }, // picked by the page (its game switch)
 })
 
 const { t } = useI18n()
 
-const METHODS = ['level-up', 'machine', 'tutor', 'egg']
+const METHODS = ['level-up', 'machine', 'tutor', 'egg', 'light-ball-egg']
 const method = ref('level-up')
 
 const availableMethods = computed(() =>

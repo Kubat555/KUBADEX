@@ -1,8 +1,10 @@
 <script setup>
-import { ref, computed, watch, onMounted, onActivated } from 'vue'
+import { ref, shallowRef, computed, watch, onActivated } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { loadMoves, loadLearners, loadIndex, spriteUrl } from '../lib/api'
-import { speciesPath } from '../lib/paths'
+import { loadMoves, loadLearners, loadRows, spriteUrl } from '../lib/api'
+import { dexList, eraRows } from '../lib/gameDex'
+import { nameOf } from '../lib/names'
+import { pokemonPath } from '../lib/paths'
 import { TYPES } from '../lib/typeChart'
 import { GAMES } from '../data/games'
 import { useQueryState } from '../composables/useQueryState'
@@ -21,28 +23,31 @@ const props = defineProps({ game: { type: String, required: true } })
 const { t } = useI18n()
 const vg = computed(() => GAMES[props.game].vg)
 
-const movedex = ref(null)
-const learners = ref(null)
-const indexById = ref({})
+const movedex = shallowRef(null)
+const learners = shallowRef(null)
+const pokemon = shallowRef(null) // loadRows()
 const loading = ref(false)
 const failed = ref(false) // the data could not be loaded: an error screen with a retry, not an endless skeleton
 
 // a retry keeps the error screen (its button busy) until the answer comes; api.js never caches a failed request
 async function load() {
+  const wanted = vg.value
   loading.value = true
   try {
-    const [m, l, idx] = await Promise.all([loadMoves(), loadLearners(), loadIndex()])
+    const [m, l, rows] = await Promise.all([loadMoves(wanted), loadLearners(wanted), loadRows()])
+    if (wanted !== vg.value) return
     movedex.value = m
     learners.value = l
-    indexById.value = Object.fromEntries(idx.map((p) => [p.id, p]))
+    pokemon.value = rows
     failed.value = false
   } catch {
-    failed.value = true
+    if (wanted === vg.value) failed.value = true
   } finally {
-    loading.value = false
+    if (wanted === vg.value) loading.value = false
   }
 }
-onMounted(load)
+// The moves and learners of the game before stay on screen until those of another version group are there.
+watch(vg, load, { immediate: true })
 
 // Filters and the selected move live in the URL query (shareable, restored by Back); defaults are left out of it.
 const MOVEDEX_SCHEMA = {
@@ -79,32 +84,41 @@ const rows = computed(() => {
   const { q: text, type, class: moveClass, tm: tmOnly } = filters.value
   const q = text.toLowerCase()
   return Object.entries(movedex.value)
-    .map(([name, m]) => ({ name, ...m, tm: m.machines?.[vg.value] }))
+    .map(([name, m]) => ({ name, ...m }))
     .filter((m) =>
       (!q || m.name.includes(q) || m.label.toLowerCase().includes(q)) &&
       (!type || m.type === type) &&
       (!moveClass || m.class === moveClass) &&
-      (!tmOnly || m.tm),
+      (!tmOnly || m.machine),
     )
-    .sort((a, b) => (tmOnly ? (a.tm > b.tm ? 1 : -1) : a.label.localeCompare(b.label)))
+    .sort((a, b) => (tmOnly ? byMachine(a, b) : a.label.localeCompare(b.label)))
 })
 
-// learn methods in display order; their labels are `methods.<id>`
-const METHOD_ORDER = ['level-up', 'machine', 'tutor', 'egg']
+// TM01 … TM50, then the HMs
+const byMachine = (a, b) =>
+  b.machine.startsWith('TM') - a.machine.startsWith('TM') || a.machine.localeCompare(b.machine)
+
+// learn methods in display order, and the keys of their labels; the only `other` one of Gen 3 is that of Pichu, Volt Tackle
+const METHODS = { level: 'level-up', machine: 'machine', tutor: 'tutor', egg: 'egg', other: 'light-ball-egg' }
+
+// One learner per species: the form of its card in the game (Deoxys, Castform).
+const cardOf = computed(() =>
+  new Map(dexList(eraRows(pokemon.value ?? [], props.game), props.game, null).map(({ row }) => [row.id, row])),
+)
 
 const panel = computed(() => {
   if (!selected.value || !learners.value) return null
   const move = movedex.value[selected.value]
-  const entries = (learners.value[selected.value]?.[vg.value] ?? []).filter(([pid]) => indexById.value[pid])
-  const groups = METHOD_ORDER.map((id) => ({
+  const groups = Object.entries(METHODS).map(([id, label]) => ({
     id,
-    mons: entries
-      .filter(([, method]) => method === id)
-      .map(([pid, , level]) => ({ ...indexById.value[pid], level }))
-      .sort((a, b) => (id === 'level-up' ? a.level - b.level || a.id - b.id : a.id - b.id)),
+    label: t(`methods.${label}`),
+    mons: (learners.value[selected.value]?.[id] ?? [])
+      .filter((learner) => cardOf.value.has(learner.id))
+      .map((learner) => ({ ...learner, row: cardOf.value.get(learner.id) }))
+      .sort((a, b) => (id === 'level' ? a.levels[0] - b.levels[0] : 0) || a.row.species - b.row.species),
   })).filter((g) => g.mons.length)
   // a Pokémon that learns the move several ways is one learner
-  const total = new Set(entries.map(([pid]) => pid)).size
+  const total = new Set(groups.flatMap((g) => g.mons.map((mon) => mon.id))).size
   return { name: selected.value, move, groups, total }
 })
 
@@ -235,7 +249,7 @@ watch(selected, () => {
                 <td class="pr-2 text-muted max-lg:text-xs md:pr-3">{{ t(CLASS_STYLE[m.class].key) }}</td>
                 <td class="num pr-2 text-right text-muted md:pr-3">{{ m.power ?? '—' }}</td>
                 <td class="num pr-3 text-right text-muted max-md:hidden">{{ m.accuracy ?? '—' }}</td>
-                <td class="num pr-3 text-right text-xs sm:pr-4" :class="m.tm ? 'text-lens' : 'text-dim'">{{ m.tm ?? '·' }}</td>
+                <td class="num pr-3 text-right text-xs sm:pr-4" :class="m.machine ? 'text-lens' : 'text-dim'">{{ m.machine ?? '·' }}</td>
               </tr>
             </tbody>
           </table>
@@ -265,7 +279,7 @@ watch(selected, () => {
               <!-- on a phone the sheet's own header carries the name -->
               <h2 class="font-display text-2xl text-ink max-sm:hidden">{{ panel.move.label }}</h2>
               <TypeBadge :type="panel.move.type" size="sm" />
-              <span v-if="panel.move.machines?.[vg]" class="num text-xs text-lens">{{ panel.move.machines[vg] }}</span>
+              <span v-if="panel.move.machine" class="num text-xs text-lens">{{ panel.move.machine }}</span>
             </div>
             <p class="mt-2 text-sm leading-relaxed text-muted text-pretty">{{ panel.move.effect }}</p>
             <dl class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -283,18 +297,18 @@ watch(selected, () => {
           >
             <section v-for="g in panel.groups" :key="g.id">
               <h3 class="eyebrow sticky top-0 z-10 bg-surface-1 py-1">
-                {{ t(`methods.${g.id}`) }} <span class="num text-dim">· {{ g.mons.length }}</span>
+                {{ g.label }} <span class="num text-dim">· {{ g.mons.length }}</span>
               </h3>
               <div class="mt-1 grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5">
                 <RouterLink
                   v-for="p in g.mons" :key="p.id + '-' + g.id"
-                  :to="speciesPath(game, p.name)"
+                  :to="pokemonPath(game, p.row)"
                   class="flex items-center gap-1 rounded-lg border border-line bg-bg/40 pr-2 transition-colors hover:border-line2 hover:bg-surface-2"
                 >
-                  <SpriteImg :src="spriteUrl(p.id, 'icons')" alt="" :w="68" :h="56" centred />
+                  <SpriteImg :src="spriteUrl(p.row.species, 'icons')" alt="" :w="68" :h="56" centred />
                   <span class="min-w-0 flex-1 leading-tight">
-                    <span class="block truncate text-sm font-medium text-ink">{{ p.label }}</span>
-                    <span v-if="g.id === 'level-up'" class="num block text-xs text-dim">{{ t('moves.lv', { n: p.level }) }}</span>
+                    <span class="block truncate text-sm font-medium text-ink">{{ nameOf(p.row) }}</span>
+                    <span v-if="p.levels" class="num block text-xs text-dim">{{ t('moves.lv', { n: p.levels.join(', ') }) }}</span>
                   </span>
                 </RouterLink>
               </div>

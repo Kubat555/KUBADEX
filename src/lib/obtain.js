@@ -32,6 +32,16 @@ export function obtainHints({ p, version, ancestors, specialFor }) {
 }
 
 /**
+ * Can it be had in this version without a trade with another one: wild, by a note, or evolved from one that can? Where nothing is
+ * known (a baby that is bred, an in-game trade) the Pokédex of the version decides, `games` of the entry. The parameters are
+ * those of obtainHints().
+ */
+export function isObtainable(params) {
+  const kinds = obtainHints(params).map(({ kind }) => kind)
+  return kinds.includes('none') ? params.p.games.includes(params.version) : !kinds.includes('trade')
+}
+
+/**
  * Ids of the pre-evolutions of `id` in an evolution chain (root node), nearest first; [] for the root or an unknown id.
  * Members outside this dex (later-generation babies such as Munchlax) have `id: null` and are skipped.
  */

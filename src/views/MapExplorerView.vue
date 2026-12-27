@@ -1,9 +1,11 @@
 <script setup>
-import { ref, computed, watch, onActivated, onDeactivated, onMounted } from 'vue'
+import { ref, shallowRef, computed, watch, onActivated, onDeactivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { loadByLocation, loadIndex, spriteUrl } from '../lib/api'
-import { gameOfRegion, speciesPath } from '../lib/paths'
+import { loadLocations, loadRows, spriteUrl } from '../lib/api'
+import { atPlace, locationsOf, placeByLocation } from '../lib/encounters'
+import { nameOf } from '../lib/names'
+import { gameOfRegion, pokemonPath } from '../lib/paths'
 import { GAMES, GAME_ORDER, METHOD_ICON_NAMES } from '../data/games'
 import { dexNo } from '../lib/utils'
 import { useQueryState } from '../composables/useQueryState'
@@ -23,29 +25,44 @@ const props = defineProps({ game: { type: String, required: true } })
 
 const { t, te } = useI18n()
 
-const byLoc = ref(null)
-const nameById = ref(null) // the encounters know only numbers, a link needs the name
+const maps = { kanto: kantoMap, hoenn: hoennMap }
+const region = computed(() => GAMES[props.game].region) // the map is that of the game
+/** the versions of the region, the game itself first */
+const regionGames = computed(() => [props.game, ...GAME_ORDER.filter((g) => g !== props.game && GAMES[g].region === region.value)])
+
+const files = shallowRef({}) // game → loadLocations()
+const pokemon = shallowRef(null) // loadRows()
 const loading = ref(false)
 const failed = ref(false) // the encounters could not be loaded: the place panel shows an error with a retry, not an endless skeleton
 
 // a retry keeps the error screen (its button busy) until the answer comes; api.js never caches a failed request
 async function load() {
+  const wanted = region.value
   loading.value = true
   try {
-    const [locs, idx] = await Promise.all([loadByLocation(), loadIndex()])
-    nameById.value = Object.fromEntries(idx.map((p) => [p.id, p.name]))
-    byLoc.value = locs
-    failed.value = false
+    const [rows] = await Promise.all([loadRows(), loadFiles(wanted)])
+    pokemon.value = rows
+    if (wanted === region.value) failed.value = false
   } catch {
-    failed.value = true
+    if (wanted === region.value) failed.value = true
   } finally {
-    loading.value = false
+    if (wanted === region.value) loading.value = false
   }
 }
-onMounted(load)
+async function loadFiles(r) {
+  const versions = GAME_ORDER.filter((g) => GAMES[g].region === r)
+  const list = await Promise.all(versions.map(loadLocations))
+  files.value = { ...files.value, ...Object.fromEntries(versions.map((g, i) => [g, list[i]])) }
+}
+watch(region, load, { immediate: true })
+const loaded = computed(() => Boolean(pokemon.value) && regionGames.value.every((g) => files.value[g]))
 
-const maps = { kanto: kantoMap, hoenn: hoennMap }
-const region = computed(() => GAMES[props.game].region) // the map is that of the game
+/** Locations of a region with encounters that are not drawn on its map (roaming etc.), slug → name; empty until its files are loaded. */
+function offMapOf(r) {
+  const placed = placeByLocation(maps[r].places)
+  const areas = Object.keys(files.value).filter((g) => GAMES[g].region === r).flatMap((g) => files.value[g].areas)
+  return new Map(areas.filter((a) => a.region === r && !placed.has(a.location)).map((a) => [a.location, a.en]))
+}
 
 // The selected place lives in the URL query (shareable, restored by Back).
 const MAP_SCHEMA = {
@@ -61,18 +78,16 @@ const onScreen = ref(false)
 onActivated(() => (onScreen.value = true))
 onDeactivated(() => (onScreen.value = false))
 
-const isIn = (r, slug) => maps[r].places.some((pl) => pl.slug === slug) || Object.hasOwn(byLoc.value?.[r] ?? {}, slug)
-const otherRegion = computed(() => {
-  const slug = filters.value.place
-  if (!onScreen.value || !slug || isIn(region.value, slug)) return null
-  return Object.keys(maps).find((r) => isIn(r, slug)) ?? null
+const isIn = (r, slug) => maps[r].places.some((pl) => pl.slug === slug) || offMapOf(r).has(slug)
+const isForeign = computed(() => onScreen.value && Boolean(filters.value.place) && !isIn(region.value, filters.value.place))
+const otherRegion = computed(() => (isForeign.value ? Object.keys(maps).find((r) => isIn(r, filters.value.place)) ?? null : null))
+// a place that no map shows can still be an off-map one of the other region: only the files of that region know it
+watch(() => isForeign.value && loaded.value && !otherRegion.value, (isUnknown) => {
+  if (isUnknown) loadFiles(region.value === 'hoenn' ? 'kanto' : 'hoenn').catch(() => {}) // then nothing is selected
 })
 watch(otherRegion, (r) => {
   if (r) router.replace({ path: `/${gameOfRegion(r)}/map`, query: { place: filters.value.place } })
 }, { flush: 'post' })
-
-/** the versions of the region, the game itself first */
-const regionGames = computed(() => [props.game, ...GAME_ORDER.filter((g) => g !== props.game && GAMES[g].region === region.value)])
 
 // a click, not typing: the place goes to the URL at once, so Back from one of its Pokémon finds it selected
 const pickPlace = (slug) => set({ place: slug }, { immediate: true })
@@ -83,57 +98,42 @@ function onSheetClose() {
   if (window.matchMedia?.('(max-width: 639px)').matches ?? true) pickPlace('')
 }
 
-/** locations with data that aren't placed on the map (roaming etc.) */
-const offMap = computed(() => {
-  if (!byLoc.value) return []
-  const placed = new Set()
-  for (const pl of maps[region.value].places) {
-    placed.add(pl.slug)
-    for (const a of pl.areas ?? []) placed.add(a)
-  }
-  return Object.entries(byLoc.value[region.value] ?? {})
-    .filter(([slug]) => !placed.has(slug))
-    .map(([slug, e]) => ({ slug, label: e.label }))
-})
+const offMap = computed(() => (loaded.value ? [...offMapOf(region.value)].map(([slug, label]) => ({ slug, label })) : []))
 
 /** the place named in the URL: drawn on the region's map or listed off-map; anything else selects nothing */
 const selected = computed(() => {
   const slug = filters.value.place
   if (!slug) return null
   const placed = maps[region.value].places.find((pl) => pl.slug === slug)
-  if (placed) return placed
-  const off = offMap.value.find((o) => o.slug === slug)
-  return off ? { ...off, areas: [] } : null
+  return placed ?? offMap.value.find((o) => o.slug === slug) ?? null
 })
 
-/** all slugs (incl. collapsed areas) belonging to the selected place */
-const selectedSlugs = computed(() => (selected.value ? [selected.value.slug, ...(selected.value.areas ?? [])] : []))
-
-/** wild Pokémon of the selected place per version of its region; null until the encounter data is loaded */
+/** Pokémon of the selected place per version of its region; null until the encounter data is loaded */
 const groups = computed(() => {
-  if (!selected.value || !byLoc.value) return null
-  const regData = byLoc.value[region.value] ?? {}
-  const versions = {}
-  for (const slug of selectedSlugs.value) {
-    const entry = regData[slug]
-    if (!entry) continue
-    for (const [v, mons] of Object.entries(entry.versions)) {
-      versions[v] ??= new Map()
-      for (const mon of mons) {
-        const cur = versions[v].get(mon.id)
-        if (cur) cur.methods.push(...mon.methods)
-        else versions[v].set(mon.id, { ...mon, methods: [...mon.methods] })
-      }
+  if (!selected.value || !loaded.value) return null
+  return regionGames.value.map((version) => ({ version, mons: monsIn(version, selected.value) })).filter((g) => g.mons.length)
+})
+
+/** `[{ row, methods: [{ method, many, min, max, chance, area }] }]` by National number */
+function monsIn(version, place) {
+  const byId = new Map()
+  for (const { method, many, mons } of atPlace(files.value[version], locationsOf(place))) {
+    for (const mon of mons) {
+      if (!byId.has(mon.id)) byId.set(mon.id, { row: pokemon.value[mon.id - 1], methods: [] })
+      byId.get(mon.id).methods.push({ ...mon, method, many })
     }
   }
-  return regionGames.value
-    .filter((v) => versions[v]?.size)
-    .map((v) => ({ version: v, mons: [...versions[v].values()].sort((a, b) => a.id - b.id) }))
-})
+  return [...byId.values()].sort((a, b) => a.row.id - b.row.id)
+}
 
 // a method without a `methods.*` label shows its data slug
 const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`) : method)
 const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
+/** "Lv 5–35 · 10%", or "Lv 33–40 · up to 65%, back" where the method has tables in several areas */
+function encounterText({ many, chance, area, ...m }) {
+  if (!many) return t('map.encounter', { lv: levels(m), chance })
+  return `${t('pokemon.where.level', { lv: levels(m) })} · ${t(area ? 'map.upToArea' : 'map.upTo', { chance, area })}`
+}
 </script>
 
 <template>
@@ -214,20 +214,20 @@ const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
                 {{ GAMES[g.version].label }} <span class="num text-xs text-dim">{{ g.mons.length }}</span>
               </h3>
               <ul class="mt-1.5 space-y-1.5">
-                <li v-for="mon in g.mons" :key="mon.id">
+                <li v-for="mon in g.mons" :key="mon.row.id">
                   <RouterLink
-                    :to="speciesPath(game, nameById[mon.id])"
+                    :to="pokemonPath(game, mon.row)"
                     class="flex items-center gap-2 rounded-lg border border-line bg-bg/40 py-0.5 pl-1 pr-2.5 transition-colors hover:border-line2 hover:bg-surface-2"
                   >
-                    <SpriteImg :src="spriteUrl(mon.id, 'gen3')" alt="" />
+                    <SpriteImg :src="spriteUrl(mon.row.id, 'gen3')" alt="" />
                     <div class="min-w-0">
                       <p class="text-sm font-medium text-ink">
-                        <span class="num mr-1 text-xs text-dim">{{ dexNo(mon.id) }}</span>{{ mon.name }}
+                        <span class="num mr-1 text-xs text-dim">{{ dexNo(mon.row.id) }}</span>{{ nameOf(mon.row) }}
                       </p>
                       <ul class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted tabular-nums">
                         <li v-for="(m, i) in mon.methods" :key="i" class="flex items-center gap-1">
                           <Icon v-if="METHOD_ICON_NAMES[m.method]" :name="METHOD_ICON_NAMES[m.method]" class="text-dim" />
-                          {{ methodLabel(m.method) }} · {{ t('map.encounter', { lv: levels(m), chance: m.chance }) }}
+                          {{ methodLabel(m.method) }} · {{ encounterText(m) }}
                         </li>
                       </ul>
                     </div>

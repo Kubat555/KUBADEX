@@ -3,7 +3,8 @@ import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vu
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
-  artUrl, gameCryUrl, loadAbilityEffects, loadAbilityNames, loadDex, loadEntry, loadFrames, loadMoves, loadPokemon, loadRows,
+  artUrl, gameCryUrl, loadAbilityEffects, loadAbilityNames, loadDex, loadEntry, loadFrames, loadLocations, loadMoves,
+  loadMovesOf, loadPokemon, loadRows,
 } from '../lib/api'
 import { cartridge, hasTools, rulesetOf } from '../lib/cartridges'
 import { dexLabel, dexList, eraAbilities, eraRows, pickRow } from '../lib/gameDex'
@@ -95,13 +96,15 @@ const retry = () => load({ retry: true })
 
 /** Everything the page shows at once, so that it does not grow afterwards. */
 async function loadPage(row, game, dexesOfGame) {
-  const { spriteSet } = cartridge(game)
-  const [entry, abilityNames, shinyFrames, v1, movedex] = await Promise.all([
+  const { spriteSet, vg } = cartridge(game)
+  const [entry, abilityNames, shinyFrames, v1, movedex, locations, movesOfForm] = await Promise.all([
     loadEntry(row.slug),
     loadAbilityNames(),
     spriteSlot(spriteSet).hasShiny ? loadFrames(spriteSet, true).catch(() => null) : null, // the page is fine without sprites
     hasTools(game) ? loadPokemon(row.species) : null,
-    hasTools(game) ? loadMoves() : null,
+    hasTools(game) ? loadMoves(vg) : null,
+    hasTools(game) ? loadLocations(game) : null,
+    hasTools(game) && !row.isDefault ? loadMovesOf(row.id, vg) : null,
   ])
   return {
     game,
@@ -110,12 +113,19 @@ async function loadPage(row, game, dexesOfGame) {
     abilityNames,
     hasShiny: Boolean(shinyFrames?.frames[row.slug]),
     regional: regionalOf(row.species, dexesOfGame),
-    v1: v1 && (row.isDefault ? v1 : { ...v1, training: { ...v1.training, evYield: evYieldOf(entry) } }),
+    v1: v1 && {
+      ...v1,
+      baseExp: entry.baseExp[0][1],
+      moves: movesOfForm ?? v1.moves,
+      encounters: row.isDefault ? entry.encounters : v1.encounters, // v1 lacks the in-game trades; a form has only its own
+      training: { ...v1.training, evYield: evYieldOf(entry) },
+    },
     movedex,
+    locations,
   }
 }
 
-/** v1 knows only the default form of Deoxys. The first yield is that of Generation III, the first one with effort values. */
+/** The EV yield of Generation III, the first one with effort values: v1 has those of today, like the base experience. */
 function evYieldOf({ evYield: [[, values]] }) {
   return Object.fromEntries(STAT_ORDER.map((stat, i) => [stat, values[i]]).filter(([, value]) => value))
 }
@@ -177,8 +187,9 @@ const stats = computed(() => {
 const MATCHUP_ROWS = [[4, 'weak'], [2, 'weak'], [0.5, 'resist'], [0.25, 'resist'], [0, 'immune']]
 const MATCHUP_COLOR = { weak: 'text-bad', resist: 'text-good', immune: 'text-immune' }
 const bucketRows = computed(() => {
-  const { game, row } = page.value
-  const buckets = matchupBuckets(row.types, typeCharts[rulesetOf(game).typeChart])
+  const { game, row, entry } = page.value
+  const own = hasTools(game) ? eraAbilities(entry, game).map(({ slug }) => slug) : [] // Levitate, in the games with tools only
+  const buckets = matchupBuckets(row.types, typeCharts[rulesetOf(game).typeChart], own)
   return MATCHUP_ROWS.map(([m, kind]) => ({ m, kind, types: buckets[m] })).filter((r) => r.types.length)
 })
 
@@ -418,7 +429,7 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
         </div>
       </div>
 
-      <Gen3Sections v-if="page.v1" :entry="page.v1" :movedex="page.movedex" :game="page.game" />
+      <Gen3Sections v-if="page.v1" :entry="page.v1" :movedex="page.movedex" :locations="page.locations" :game="page.game" />
       <p v-else class="text-center text-sm text-dim">{{ t('pokemon.soon') }}</p>
     </div>
   </div>

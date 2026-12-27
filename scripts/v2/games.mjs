@@ -55,8 +55,9 @@ export async function buildMeta({ built }) {
 
 /**
  * Path in src/data/v2 → content: what the site needs before it loads any data. games.json is the part of `meta` that tells
- * the games apart, without the colours, plus `defaultForms`: species → the form that the slug of its default Pokémon ends
- * with, `deoxys` → `normal`. type-charts.json is `meta.typeCharts`.
+ * the games apart, without the colours, plus the slugs of `encounterMethods`, which the rows of locations/ refer to by index,
+ * and `defaultForms`: species → the form that the slug of its default Pokémon ends with, `deoxys` → `normal`.
+ * type-charts.json is `meta.typeCharts`.
  */
 export function buildAppData({ meta, pokemonBySlug }) {
   const { dexes, regions, types, stats, rulesets } = meta
@@ -69,6 +70,7 @@ export function buildAppData({ meta, pokemonBySlug }) {
     types,
     stats,
     rulesets,
+    encounterMethods: meta.encounterMethods.map(({ slug }) => slug),
     defaultForms: Object.fromEntries(withForm.map(({ slug, form }) => [slug.slice(0, -(form.length + 1)), form])),
   }
   return new Map([
