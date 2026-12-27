@@ -141,8 +141,9 @@ const championTiles = computed(() => {
 
 const figureWidth = ({ sprite }) => TRAINER_BOXES[sprite][1] - TRAINER_BOXES[sprite][0] + 1
 const figureHeight = ({ sprite }) => TRAINER_BOXES[sprite][3] - TRAINER_BOXES[sprite][2] + 1
-// a wide figure in ×4 would hide the number behind it
-const eliteScale = (boss) => (isPhone.value || figureWidth(boss) > 48 ? 3 : 4)
+// a wide figure in ×4 would hide the number behind it, in a narrow poster every one
+const isNarrowPoster = computed(() => isWide.value && tileWidth(4, width.value, 14) < 300)
+const eliteScale = (boss) => (isPhone.value || isNarrowPoster.value || figureWidth(boss) > 48 ? 3 : 4)
 const championScale = computed(() => (isPhone.value ? (width.value < 330 ? 3 : 4) : isWide.value ? 7 : 5))
 const typeColor = (type) => `var(--color-type-${type})`
 </script>
