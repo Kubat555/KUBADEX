@@ -252,7 +252,7 @@ const genOptions = (label) => [
 const formsOptions = computed(() => [{ value: false, label: t('pokedex.formsHide') }, { value: true, label: t('pokedex.formsShow') }])
 
 // Everything set in the filter sheet (the search field stays in view), as removable chips under the search row
-// on a phone; their number is on the button that opens the sheet.
+// on a phone; their number is on the button that opens the sheet. The order has none while it waits for an empty field.
 const activeFilters = computed(() => {
   const { type, dex, gen, sort } = filters.value
   const chip = (key, label, off) => ({ key, label, color: null, remove: () => set(off) })
@@ -260,7 +260,7 @@ const activeFilters = computed(() => {
   if (dex !== defaultDex) list.push(chip('dex', listName(dex), { dex: defaultDex, gen: '' }))
   if (gen) list.push(chip('gen', genName(gen), { gen: '' }))
   if (withForms.value) list.push(chip('forms', t('pokedex.formsTitle'), { forms: false }))
-  if (sort !== 'id') list.push(chip('sort', t('pokedex.sortChip', { name: sortLabel(sort) }), { sort: 'id' }))
+  if (sort !== 'id' && !isSearching.value) list.push(chip('sort', t('pokedex.sortChip', { name: sortLabel(sort) }), { sort: 'id' }))
   return list
 })
 </script>
