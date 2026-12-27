@@ -25,13 +25,18 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   title: { type: String, required: true },
   full: { type: Boolean, default: false },
+  /**
+   * The media query of a phone. In px it differs from the classes with `sm:` when the browser has another font size: a sheet
+   * whose button they show or hide passes "(width < 40rem)".
+   */
+  phone: { type: String, default: '(max-width: 639px)' },
   closeLabel: { type: String, default: 'Close' }, // accessible name of the close button (pass the localized word)
   contentKey: { type: String, default: null }, // what the sheet shows (the selected move, place); another one starts at the top
   keepWhenCached: { type: Boolean, default: false }, // the open state lives in the view's URL: survive the view being cached
 })
 const emit = defineEmits(['close'])
 
-const mql = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 639px)') : null
+const mql = typeof window.matchMedia === 'function' ? window.matchMedia(props.phone) : null
 const isPhone = ref(mql?.matches ?? false)
 const shown = computed(() => isPhone.value && props.open)
 

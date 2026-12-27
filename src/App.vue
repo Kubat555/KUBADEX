@@ -1,11 +1,11 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { START_LOCATION, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
-import SearchPalette from './components/SearchPalette.vue'
 import { cartridge } from './lib/cartridges'
+import { reloadWhenOnline } from './lib/lostChunk'
 import { onPageAfterEnter, onPageEnter } from './lib/pageTransition'
 import { pageKey } from './router'
 
@@ -16,7 +16,24 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const mainEl = ref(null)
+
+// The search is not a part of the first screen: its code comes right after the first page, so that it is there for whoever
+// presses ⌘K and types at once, or with an earlier opening. It is asked for once: a load that failed stays failed.
+const SearchPalette = shallowRef(null)
 const paletteOpen = ref(false)
+let paletteCode
+function loadPalette() {
+  paletteCode ??= import('./components/SearchPalette.vue').then((module) => { SearchPalette.value = module.default })
+  return paletteCode
+}
+router.isReady().then(loadPalette).catch(() => {}) // no network: the next opening loads the page anew
+watch(paletteOpen, (open) => {
+  if (!open) return
+  loadPalette().catch(() => {
+    paletteOpen.value = false
+    reloadWhenOnline()
+  })
+})
 
 // Pages with `meta.titleKey` get "<title> · <game> — KUBADEX", those without a game "<title> — KUBADEX"; a page without the
 // key (the pokemon entry) sets its own title.
@@ -97,7 +114,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   </div>
 
   <BottomNav @search="paletteOpen = true" />
-  <SearchPalette :open="paletteOpen" @close="paletteOpen = false" />
+  <component :is="SearchPalette" v-if="SearchPalette" :open="paletteOpen" @close="paletteOpen = false" />
 </template>
 
 <style>
@@ -112,9 +129,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 /* <main> takes focus only programmatically (after a navigation, skip link); a frame around the whole page is noise */
 #main:focus { outline: none; }
 
-/* keyboard focus never lands under the fixed bottom bar (phone) or the sticky header (wider) */
+/* Keyboard focus never lands under the fixed bottom bar (phone) or the sticky header (wider). In rem, as the classes that show
+   and hide them. */
 html { scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
-@media (width >= 640px) {
+@media (width >= 40rem) {
   html { scroll-padding-top: calc(var(--header) + 1rem); scroll-padding-bottom: 0; }
 }
 </style>
