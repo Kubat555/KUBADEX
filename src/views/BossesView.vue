@@ -72,7 +72,8 @@ const list = computed(() => bosses[GAMES[props.game].vg].map((boss, i) => ({
   bring: bringTypes(boss.team),
   // "Tate" and "& Liza"
   label: boss.name.replace('& ', '&\u00a0'),
-  facts: [boss.city, boss.badge, t(`types.${boss.specialty}`)].filter(Boolean),
+  // Blue has a mixed team: `normal` is only the grey of his band, not his type
+  facts: [boss.city, boss.badge, !boss.isMixed && t(`types.${boss.specialty}`)].filter(Boolean),
   team: boss.team.map(({ id, name, level }) => {
     const row = rowById.value.get(id) ?? null
     return { row, level, name: row ? nameOf(row) : name, to: row ? pokemonPath(props.game, row) : `/pokemon/${id}?game=${props.game}` }

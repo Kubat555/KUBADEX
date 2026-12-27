@@ -356,6 +356,7 @@
       "title": "Champion",
       "city": "Indigo Plateau",
       "specialty": "normal",
+      "isMixed": true,
       "team": [
         {
           "id": 18,
