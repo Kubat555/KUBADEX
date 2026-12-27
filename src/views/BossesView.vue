@@ -72,7 +72,8 @@ const list = computed(() => bosses[GAMES[props.game].vg].map((boss, i) => ({
   bring: bringTypes(boss.team),
   // "Tate" and "& Liza"
   label: boss.name.replace('& ', '&\u00a0'),
-  facts: [boss.city, boss.badge, t(`types.${boss.specialty}`)].filter(Boolean),
+  // Blue has a mixed team: `normal` is only the grey of his band, not his type
+  facts: [boss.city, boss.badge, !boss.isMixed && t(`types.${boss.specialty}`)].filter(Boolean),
   team: boss.team.map(({ id, name, level }) => {
     const row = rowById.value.get(id) ?? null
     return { row, level, name: row ? nameOf(row) : name, to: row ? pokemonPath(props.game, row) : `/pokemon/${id}?game=${props.game}` }
@@ -140,8 +141,9 @@ const championTiles = computed(() => {
 
 const figureWidth = ({ sprite }) => TRAINER_BOXES[sprite][1] - TRAINER_BOXES[sprite][0] + 1
 const figureHeight = ({ sprite }) => TRAINER_BOXES[sprite][3] - TRAINER_BOXES[sprite][2] + 1
-// a wide figure in ×4 would hide the number behind it
-const eliteScale = (boss) => (isPhone.value || figureWidth(boss) > 48 ? 3 : 4)
+// a wide figure in ×4 would hide the number behind it, in a narrow poster every one
+const isNarrowPoster = computed(() => isWide.value && tileWidth(4, width.value, 14) < 300)
+const eliteScale = (boss) => (isPhone.value || isNarrowPoster.value || figureWidth(boss) > 48 ? 3 : 4)
 const championScale = computed(() => (isPhone.value ? (width.value < 330 ? 3 : 4) : isWide.value ? 7 : 5))
 const typeColor = (type) => `var(--color-type-${type})`
 </script>
@@ -183,7 +185,7 @@ const typeColor = (type) => `var(--color-type-${type})`
           :style="{ gridTemplateColumns: isWide ? `${stripWidth}px minmax(0, 1fr)` : 'minmax(0, 1fr)' }"
         >
           <div class="strip on-tile" :class="{ 'is-tight': isTight }" :style="{ '--tile': typeColor(boss.specialty) }">
-            <span class="number font-display text-ground">{{ boss.number }}</span>
+            <span class="number font-display">{{ boss.number }}</span>
             <div class="words @container">
               <h3 class="title-fit font-display sm:whitespace-nowrap" :style="{ '--em': isPhone ? wordEm(boss.label) : lineEm(boss.label) }">{{ boss.label }}</h3>
               <p class="facts font-semibold"><span v-for="fact in boss.facts" :key="fact">{{ fact }}</span></p>
@@ -226,8 +228,8 @@ const typeColor = (type) => `var(--color-type-${type})`
       <div class="mt-3.5 grid gap-3.5 sm:mt-7" :style="{ gridTemplateColumns: `repeat(${isPhone ? 1 : isWide ? 4 : 2}, minmax(0, 1fr))` }">
         <!-- the posters in one line are equally high -->
         <section v-for="boss in eliteFour" :key="boss.name" class="row-span-2 grid min-w-0 grid-rows-subgrid gap-2 sm:gap-2.5">
-          <div class="on-tile" :class="isPhone ? 'strip' : 'poster'" :style="{ '--tile': typeColor(boss.specialty) }">
-            <span class="number font-display text-[color-mix(in_srgb,var(--tile)_40%,white)]">{{ boss.number }}</span>
+          <div class="on-tile is-elite" :class="isPhone ? 'strip' : 'poster'" :style="{ '--tile': typeColor(boss.specialty) }">
+            <span class="number font-display">{{ boss.number }}</span>
             <div class="words @container">
               <h3 class="title-fit font-display whitespace-nowrap" :style="{ '--em': lineEm(boss.name) }">{{ boss.name }}</h3>
               <p class="facts font-semibold"><span v-for="fact in isPhone ? boss.facts : boss.facts.slice(-1)" :key="fact">{{ fact }}</span></p>
@@ -268,7 +270,7 @@ const typeColor = (type) => `var(--color-type-${type})`
           <TrainerSprite :name="champion.sprite" :scale="championScale" class="figure" />
         </div>
         <template v-if="isPhone">
-          <p class="bring is-large self-start"><template v-if="champion.bring.length">{{ t('bosses.bring') }} <span class="chips"><TypeBadge v-for="type in champion.bring" :key="type" :type :size="champion.bring.length > 3 ? 'sm' : 'md'" /></span></template></p>
+          <p class="bring is-large self-start"><template v-if="champion.bring.length">{{ t('bosses.bring') }} <span class="chips" :class="{ 'is-many': champion.bring.length > 3 }"><TypeBadge v-for="type in champion.bring" :key="type" :type :size="champion.bring.length > 3 ? 'sm' : 'md'" /></span></template></p>
           <p v-if="champion.note" class="pb-1 text-[0.9375rem] leading-[1.45] font-medium">{{ champion.note }}</p>
         </template>
         <div class="grid gap-2 sm:gap-2.5" :style="{ gridTemplateColumns: `repeat(${championTiles.columns}, minmax(0, 1fr))` }">
@@ -284,6 +286,7 @@ const typeColor = (type) => `var(--color-type-${type})`
 .art-bosses {
   top: -1.375rem; right: -4rem; width: 13.5rem;
   @media (width < 374px) { right: -5rem; width: 58vw; }
+  @media (width < 352px) { right: -5.625rem; }
   @media (width >= 40rem) { top: -1.25rem; right: -0.25rem; width: 15rem; }
   @media (width >= 48rem) { right: 0.25rem; width: 17rem; }
   @media (width >= 64rem) { top: -0.5rem; right: 28.25rem; width: 14.5rem; }
@@ -311,6 +314,8 @@ const typeColor = (type) => `var(--color-type-${type})`
 
 /* A strip as on a phone: number, name and place under each other, the figure at the right, the rest below. */
 .strip { position: relative; overflow: hidden; border-radius: 8px; }
+.number { color: black; } /* the ground of the game would be too close to the colours of Fighting and Poison */
+.is-elite .number { color: color-mix(in srgb, var(--tile) 40%, white); }
 .facts { display: flex; flex-direction: column; font-size: min(0.90625rem, max(14cqi, 11px)); line-height: 1.4; }
 
 @media (width < 40rem) {
@@ -331,6 +336,18 @@ const typeColor = (type) => `var(--color-type-${type})`
   .hero h3 { --max: 7.125rem; position: relative; z-index: 1; line-height: 0.8; }
   .hero .facts { position: relative; z-index: 1; font-size: min(1rem, 5cqi); line-height: 1.45; }
   .hero .figure { position: absolute; right: 0; bottom: 0; }
+}
+/* Small phones: no type stands alone in a second line. Four of them move closer, then stand two and two. */
+@media (width < 23rem) {
+  .is-many { gap: 0.1875rem; }
+  .is-many > * { padding-inline: 0.3125rem; }
+}
+@media (width < 22rem) {
+  .strip .chips > *, .is-many > * { padding-inline: 0.4375rem; }
+}
+/* With a very large font not even two fit beside each other: there they wrap as they can. */
+@media (width >= 17rem) and (width < 22rem) {
+  .is-many { display: grid; grid-template-columns: repeat(2, auto); }
 }
 
 @media (width >= 40rem) {
