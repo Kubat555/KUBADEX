@@ -344,6 +344,9 @@ const typeColor = (type) => `var(--color-type-${type})`
 }
 @media (width < 22rem) {
   .strip .chips > *, .is-many > * { padding-inline: 0.4375rem; }
+}
+/* With a very large font not even two fit beside each other: there they wrap as they can. */
+@media (width >= 17rem) and (width < 22rem) {
   .is-many { display: grid; grid-template-columns: repeat(2, auto); }
 }
 
