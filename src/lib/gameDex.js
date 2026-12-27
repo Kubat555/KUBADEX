@@ -107,6 +107,28 @@ export function eraAbilities({ abilities, abilitiesPast }, game) {
   return abilitiesPast?.find(({ until }) => gen <= until)?.abilities ?? abilities
 }
 
+/** How many Pokémon the dex has that a game opens with; National has all of them. */
+export function dexSize(game) {
+  const { defaultDex } = cartridge(game)
+  return games.dexes.find(({ slug }) => slug === defaultDex).size
+}
+
+// The games up to Generation IV write names and the words of the game in capitals: "POKéMON", "SHELLDER", "a POKé BALL".
+const IN_CAPITALS = /[A-Z][A-Zé]+(?:[’']D)?/g
+const ABBREVIATIONS = ['AI', 'CD', 'DNA', 'HP', 'IQ', 'KO', 'MPH', 'PSI', 'TV', 'UB', 'UFO']
+
+/**
+ * The Pokédex text of a Pokémon in a game, `{ from, text }`: its own, or that of the closest game that has one, `from`. Words in
+ * capitals are written as everywhere else. `entry` is the file of loadEntry().
+ */
+export function flavorOf({ flavor }, game) {
+  const from = cartridge(game).flavorOrder.find((version) => flavor[version])
+  const text = flavor[from]
+    .replace(IN_CAPITALS, (word) => (ABBREVIATIONS.includes(word) ? word : word[0] + word.slice(1).toLowerCase()))
+    .replaceAll('Pokemon', 'Pokémon')
+  return { from, text }
+}
+
 /** The name of a regional dex of a game: its region, or `dex.<slug>` where the game has several. National has none. */
 export function dexLabel(game, dexSlug, t) {
   const { dexes, regions } = cartridge(game)

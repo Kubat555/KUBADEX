@@ -69,8 +69,8 @@ export function areaName({ slug, location, en }, placeSlug) {
  * The Pokémon of a place by method: `[{ method, many, mons: [{ id, min, max, chance, area }] }]`, the methods that can be
  * repeated first, the Pokémon with the best chance first. `slugs` are the locationsOf() the place.
  *
- * `many`: the method has tables in several areas. A Pokémon has the levels and the chance of the area where it is most common, and
- * `area` is the name of that one, so the chance reads "up to 65%, back".
+ * `many`: the method has tables in several areas. Then the levels are those of all of them, the chance is that of the area where
+ * the Pokémon is most common, and `area` is the areaName() of that one: "Lv 14–40, up to 65%, back".
  */
 export function atPlace(file, slugs) {
   const methods = new Map()
@@ -80,7 +80,13 @@ export function atPlace(file, slugs) {
     const group = methods.get(method)
     group.tables++
     for (const mon of mons) {
-      if (mon.chance > (group.mons.get(mon.id)?.chance ?? 0)) group.mons.set(mon.id, { ...mon, area: areaName(area, slugs[0]) })
+      const known = group.mons.get(mon.id)
+      const best = known && known.chance >= mon.chance ? known : { ...mon, area: areaName(area, slugs[0]) }
+      group.mons.set(mon.id, {
+        ...best,
+        min: Math.min(mon.min, known?.min ?? mon.min),
+        max: Math.max(mon.max, known?.max ?? mon.max),
+      })
     }
   }
   const order = [...new Set([...REPEATABLE_METHODS, ...methods.keys()])].filter((method) => methods.has(method))
