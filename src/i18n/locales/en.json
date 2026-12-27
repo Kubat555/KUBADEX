@@ -353,7 +353,7 @@
       "resist": "Resist / immune"
     },
     "availability": "Team availability by version",
-    "availabilityHint": "Whether each member appears in that game's dex or wild areas (trades not counted).",
+    "availabilityHint": "Whether each member can be caught, evolved or received in that game (trades not counted).",
     "available": "{name} — available",
     "unavailable": "{name} — not obtainable here (trade required)"
   },

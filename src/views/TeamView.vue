@@ -4,8 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { useTeamStore } from '../stores/team'
 import { loadPokemon, spriteUrl } from '../lib/api'
 import { speciesPath } from '../lib/paths'
-import { TYPES, defenseProfile, effectiveness } from '../lib/typeChart'
+import { ancestorIds, isObtainable } from '../lib/obtain'
+import { TYPES, defenseProfile, effectiveness, knownAbilities } from '../lib/typeChart'
 import { GAMES, GAME_ORDER } from '../data/games'
+import { specialFor } from '../data/specialEncounters'
 import { dexNo, fmtMult } from '../lib/utils'
 import TypeBadge from '../components/TypeBadge.vue'
 import PokemonPicker from '../components/PokemonPicker.vue'
@@ -19,9 +21,16 @@ defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 const team = useTeamStore()
-const details = ref({}) // id -> detail
+const details = ref({}) // id -> loadMember()
 // id -> true when its entry could not be loaded: that slot offers the picker again instead of a placeholder forever
 const failed = ref({})
+
+/** The entry with those of its pre-evolutions, `ancestors`, the nearest first: where to get it depends on them too. */
+async function loadMember(id) {
+  const detail = await loadPokemon(id)
+  const ancestors = await Promise.all(ancestorIds(detail.evolution, id).map(loadPokemon))
+  return { ...detail, ancestors }
+}
 
 // every slot loads on its own, so one entry that fails does not hold back the others
 watch(
@@ -29,7 +38,7 @@ watch(
   (slots) => {
     for (const id of new Set(slots)) {
       if (!id || details.value[id]) continue
-      loadPokemon(id).then(
+      loadMember(id).then(
         (d) => {
           details.value[id] = d
           delete failed.value[id]
@@ -50,7 +59,7 @@ const coverage = computed(() =>
     const weak = []
     const resist = []
     for (const m of members.value) {
-      const mult = defenseProfile(m.types)[ty]
+      const mult = defenseProfile(m.types, undefined, knownAbilities(m.id))[ty]
       if (mult > 1) weak.push({ m, mult })
       else if (mult < 1) resist.push({ m, mult })
     }
@@ -70,11 +79,11 @@ const offense = computed(() =>
 )
 const notCovered = computed(() => offense.value.filter((o) => o.hit < 2).map((o) => o.type))
 
-/** per-version availability of the whole team */
+/** per-version availability of the whole team, by the rule of "Where to find" on the page of a Pokémon */
 const availability = computed(() =>
   GAME_ORDER.map((v) => ({
     version: v,
-    members: members.value.map((m) => ({ m, ok: m.games.includes(v) })),
+    members: members.value.map((m) => ({ m, ok: isObtainable({ p: m, version: v, ancestors: m.ancestors, specialFor }) })),
   })),
 )
 </script>
