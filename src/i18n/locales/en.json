@@ -432,7 +432,11 @@
     "level": "Lv {lv}",
     "chance": "{n}%",
     "mon": "{name}, {way}, Lv {lv}, {chance}%",
-    "legendTitle": "Legend"
+    "legendTitle": "Legend",
+    "versionLabel": "Version",
+    "atMost": "up to",
+    "bestArea": "Best area: {area}",
+    "mainArea": "main"
   },
   "bosses": {
     "title": "Gyms",
