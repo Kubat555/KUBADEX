@@ -14,7 +14,7 @@ import Icon from './ui/Icon.vue'
 
 const props = defineProps({
   map: { type: Object, required: true },
-  /** Highlighted places, yellow while the others step back: { [slug]: { lines } }. The lines are the tooltip, a string or { text } each. */
+  /** Highlighted places, yellow while the others step back: { [slug]: { lines } }. The lines, strings, are the tooltip. */
   highlights: { type: Object, default: () => ({}) },
   selected: { type: String, default: null },
   /** the places are buttons, and on a phone the sea is as wide as the screen; else the map is a picture */
@@ -106,7 +106,7 @@ const tiles = computed(() => {
       place,
       isChosen,
       isDimmed: hasHighlights.value && !highlight,
-      tooltip: [place.label, ...(highlight?.lines ?? []).map((line) => line.text ?? line)].join('\n'),
+      tooltip: [place.label, ...(highlight?.lines ?? [])].join('\n'),
       ...faceOf(place, box, isChosen),
       style: {
         ...at(place.x, place.y),

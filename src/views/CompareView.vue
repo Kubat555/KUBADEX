@@ -137,7 +137,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
     <Band
       :title="t('nav.compare')"
       :art="isPhone ? 'medicham' : 'machamp'"
-      art-class="sm:max-[639px]:hidden lg:max-[1023px]:hidden xl:max-[1279px]:hidden min-[1281px]:max-[80rem]:hidden min-[1441px]:max-[90rem]:hidden max-[22.4rem]:hidden max-sm:top-0.5 max-sm:-right-6.5 max-sm:w-35.5 sm:max-lg:top-1 sm:max-lg:-right-4 sm:max-lg:w-60 lg:max-xl:-top-1 lg:max-xl:right-97 lg:max-xl:w-72 xl:max-[90rem]:-top-1 xl:max-[90rem]:right-119 xl:max-[90rem]:w-84 min-[90rem]:-top-0.5 min-[90rem]:right-125.5 min-[90rem]:w-95"
+      art-class="art-compare"
     >
       <span class="block w-max max-w-[calc(100vw-2rem)]">{{ t('compare.lead') }}</span>
       <template #side>
@@ -169,7 +169,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
           <article v-if="mon" class="@container relative flex min-w-0 flex-col overflow-hidden rounded-[10px] bg-panel">
             <RouterLink
               :to="pokemonPath(game, mon.row)"
-              class="on-tile press flex h-53.5 flex-col px-2.25 pt-3.5 pb-1 focus-visible:-outline-offset-4 sm:h-72 lg:h-100 xl:h-125 @min-[17rem]:px-6.5 @min-[17rem]:pt-6"
+              class="figure on-tile press flex flex-col pb-1 focus-visible:-outline-offset-4"
               :style="{ '--tile': colorOf(mon) }"
             >
               <span class="font-display text-[1.3125rem] @min-[17rem]:text-[1.875rem]">{{ dexNo(mon.row.species) }}</span>
@@ -180,18 +180,18 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
                 >{{ nameOf(mon.row) }}</span>
               </span>
               <span v-if="sublineOf(mon.row)" class="mt-1.5 text-[0.8125rem] leading-tight font-semibold @min-[17rem]:mt-2.5 @min-[17rem]:text-lg">{{ sublineOf(mon.row) }}</span>
-              <img :src="artUrl(mon.row.slug)" alt="" width="475" height="475" class="-mx-2.25 h-0 w-[calc(100%+1.125rem)] max-w-none flex-1 scale-107 object-contain @min-[17rem]:-mx-6.5 @min-[17rem]:w-[calc(100%+3.25rem)]" />
+              <img :src="artUrl(mon.row.slug)" alt="" width="475" height="475" class="artwork h-0 max-w-none flex-1 object-contain" />
             </RouterLink>
             <button
               type="button"
               :aria-label="t('compare.remove', { name: nameOf(mon.row) })"
-              class="press absolute top-0 right-0 grid size-11 cursor-pointer place-items-center rounded-lg text-white @min-[17rem]:top-3.5 @min-[17rem]:right-3.5 @min-[17rem]:bg-black/24"
+              class="remove press absolute grid size-11 cursor-pointer place-items-center rounded-lg text-white"
               @click="remove(mon.row.species)"
             >
               <Icon name="close" />
             </button>
 
-            <div class="flex flex-col gap-2.75 px-2.25 pt-3 pb-3.5 @min-[17rem]:gap-5.5 @min-[17rem]:px-6.5 @min-[17rem]:pt-5.5 @min-[17rem]:pb-6.5">
+            <div class="facts flex flex-col">
               <p class="text-[min(0.84375rem,15cqi)] leading-[1.3] font-semibold @min-[17rem]:hidden">{{ mon.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
               <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-3.5">
                 <div class="flex gap-2 @max-[17rem]:hidden">
@@ -207,7 +207,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
               </div>
               <!-- The longest word of an ability, "Synchronize", is 6em wide and has to fit into its column: that decides where the three
                    columns start and how large the text is on a phone. -->
-              <dl class="grid gap-x-3 gap-y-2.75 text-[min(0.9375rem,13.3cqi)] leading-tight font-bold @min-[10.5rem]:grid-cols-2 @min-[17rem]:text-lg @min-[22.75rem]:grid-cols-[1.2fr_1fr_1fr]">
+              <dl class="data grid gap-x-3 gap-y-2.75 font-bold">
                 <div class="flex min-w-0 flex-col gap-0.5 @min-[10.5rem]:col-span-2 @min-[17rem]:gap-1 @min-[22.75rem]:col-span-1">
                   <dt class="text-[0.8125rem] font-normal text-soft @min-[17rem]:text-sm">{{ t('pokemon.abilities', mon.abilityNames.length) }}</dt>
                   <dd class="wrap-anywhere">{{ mon.abilityNames.join(' / ') }}</dd>
@@ -299,3 +299,49 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
     </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-compare {
+  @media (width < 22.4rem) { display: none; }
+  @media (1281px <= width < 80rem) { display: none; }
+  @media (1441px <= width < 90rem) { display: none; }
+  @media (40rem <= width < 639px) { display: none; }
+  @media (64rem <= width < 1023px) { display: none; }
+  @media (80rem <= width < 1279px) { display: none; }
+  @media (width < 40rem) { top: 0.125rem; right: -1.625rem; width: 8.875rem; }
+  @media (40rem <= width < 64rem) { top: 0.25rem; right: -1rem; width: 15rem; }
+  @media (64rem <= width < 80rem) { top: -0.25rem; right: 24.25rem; width: 18rem; }
+  @media (80rem <= width < 90rem) { top: -0.25rem; right: 29.75rem; width: 21rem; }
+  @media (width >= 90rem) { top: -0.125rem; right: 31.375rem; width: 23.75rem; }
+}
+</style>
+
+<style scoped>
+/* the card of a Pokémon: narrow on a phone, wide from 17rem */
+.figure {
+  height: 13.375rem; padding-inline: 0.5625rem; padding-top: 0.875rem;
+  @media (width >= 40rem) { height: 18rem; }
+  @media (width >= 64rem) { height: 25rem; }
+  @media (width >= 80rem) { height: 31.25rem; }
+  @container (width >= 17rem) { padding-inline: 1.625rem; padding-top: 1.5rem; }
+}
+.artwork {
+  margin-inline: -0.5625rem; width: calc(100% + 1.125rem); scale: 1.07;
+  @container (width >= 17rem) { margin-inline: -1.625rem; width: calc(100% + 3.25rem); }
+}
+.remove {
+  top: 0; right: 0;
+  @container (width >= 17rem) { top: 0.875rem; right: 0.875rem; background-color: rgb(0 0 0 / 0.24); }
+}
+.facts {
+  gap: 0.6875rem; padding-inline: 0.5625rem; padding-top: 0.75rem; padding-bottom: 0.875rem;
+  @container (width >= 17rem) { gap: 1.375rem; padding-inline: 1.625rem; padding-top: 1.375rem; padding-bottom: 1.625rem; }
+}
+.data {
+  font-size: min(0.9375rem, 13.3cqi); line-height: 1.25;
+  @container (width >= 10.5rem) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container (width >= 17rem) { font-size: 1.125rem; }
+  @container (width >= 22.75rem) { grid-template-columns: 1.2fr 1fr 1fr; }
+}
+</style>

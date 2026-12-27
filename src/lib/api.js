@@ -28,7 +28,7 @@ function load(path) {
 export const loadIndex = () => load('data/index.json')
 export const loadPokemon = (id) => load(`data/pokemon/${id}.json`)
 
-export const spriteUrl = (id, kind = 'gen3') => `${import.meta.env.BASE_URL}sprites/${kind}/${id}.png`
+export const spriteUrl = (id, kind) => `${import.meta.env.BASE_URL}sprites/${kind}/${id}.png`
 
 // ---- v2: every game, every form ----
 

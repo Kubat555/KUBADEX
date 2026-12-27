@@ -183,7 +183,7 @@ watch(shown, () => {
     <Band
       :title="t('nav.moves')"
       art="manectric"
-      art-class="max-[18.5rem]:hidden sm:max-[639px]:hidden lg:max-[1023px]:hidden xl:max-[1279px]:hidden min-[1281px]:max-[80rem]:hidden min-[1441px]:max-[90rem]:hidden max-[22.4rem]:-right-15 max-sm:top-1 max-sm:-right-4.5 max-sm:w-43.5 sm:max-lg:top-2 sm:max-lg:-right-3 sm:max-lg:w-66 lg:max-xl:top-0 lg:max-xl:right-103 lg:max-xl:w-82 xl:-top-0.5 xl:right-119 xl:w-[475px]"
+      art-class="art-moves"
     >
       <!-- the number is there with the data; its line keeps the place -->
       <span class="block" :class="{ invisible: !movedex }">{{ t('moves.lead', { n: all.length, game: cartridge(game).name }) }}</span>
@@ -267,7 +267,7 @@ watch(shown, () => {
 
       <!-- the columns of the move are in px: they hold two, three, four or five sprites at ×2 beside each other -->
       <div
-        class="grid items-start gap-4 min-[640px]:grid-cols-[minmax(0,1fr)_268px] min-[768px]:grid-cols-[minmax(0,1fr)_288px] min-[768px]:gap-5 min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,1.04fr)] min-[1024px]:gap-5.5 min-[1280px]:grid-cols-[530px_minmax(0,1fr)]"
+        class="columns grid items-start gap-4"
       >
         <!-- the page scrolls the list (a scroll box of its own would lose its position under KeepAlive) -->
         <section v-show="!failed && !isEmpty" class="@container min-w-0 overflow-clip rounded-[10px] bg-panel" :aria-busy="!movedex">
@@ -280,7 +280,7 @@ watch(shown, () => {
                width of the names, so no name needs a container of its own: 353 of them make the layout a third slower. -->
           <table
             v-else
-            class="w-full table-fixed border-separate border-spacing-0 text-sm leading-tight [--max:1.375rem] [--rest:calc(15.35rem+4px)] @max-[19.5rem]:[--rest:calc(11.4rem+4px)] @max-[15rem]:[--rest:calc(8.45rem+4px)] @min-[25rem]:[--rest:calc(19.1rem+4px)] @min-[32rem]:text-[0.9375rem] @min-[32rem]:[--max:1.5625rem] @min-[32rem]:[--rest:24.325rem]"
+            class="list w-full text-sm leading-tight"
           >
             <!-- the column heads stay under the header while the page scrolls (the header is sticky from 640px) -->
             <thead>
@@ -335,7 +335,7 @@ watch(shown, () => {
           <!-- the 6px around it are for the focus frames, which a scroll box cuts off -->
           <div
             ref="detailEl"
-            class="scrollbar-thin min-[640px]:-m-1.5 min-[640px]:max-h-[calc(100dvh-var(--header)-1.25rem)] min-[640px]:overflow-y-auto min-[640px]:p-1.5"
+            class="detail scrollbar-thin"
             @scroll.passive="onDetailScroll"
           >
             <MoveDetail v-if="detail" :game="game" :move="detail.move" :groups="detail.groups" :total="detail.total" />
@@ -346,3 +346,41 @@ watch(shown, () => {
     </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-moves {
+  @media (width < 18.5rem) { display: none; }
+  @media (1281px <= width < 80rem) { display: none; }
+  @media (1441px <= width < 90rem) { display: none; }
+  @media (40rem <= width < 639px) { display: none; }
+  @media (64rem <= width < 1023px) { display: none; }
+  @media (80rem <= width < 1279px) { display: none; }
+  @media (width < 40rem) { top: 0.25rem; right: -1.125rem; width: 10.875rem; }
+  @media (width < 22.4rem) { right: -3.75rem; }
+  @media (40rem <= width < 64rem) { top: 0.5rem; right: -0.75rem; width: 16.5rem; }
+  @media (64rem <= width < 80rem) { top: 0; right: 25.75rem; width: 20.5rem; }
+  @media (width >= 80rem) { top: -0.125rem; right: 29.75rem; width: 475px; }
+}
+</style>
+
+<style scoped>
+.columns {
+  @media (width >= 640px) { grid-template-columns: minmax(0, 1fr) 268px; }
+  @media (width >= 768px) { grid-template-columns: minmax(0, 1fr) 288px; gap: 1.25rem; }
+  @media (width >= 1024px) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); gap: 1.375rem; }
+  @media (width >= 1280px) { grid-template-columns: 530px minmax(0, 1fr); }
+}
+.list {
+  --max: 1.375rem;
+  --rest: calc(15.35rem + 4px);
+  table-layout: fixed; border-collapse: separate; border-spacing: 0;
+  @container (width < 19.5rem) { --rest: calc(11.4rem + 4px); }
+  @container (width < 15rem) { --rest: calc(8.45rem + 4px); }
+  @container (width >= 25rem) { --rest: calc(19.1rem + 4px); }
+  @container (width >= 32rem) { font-size: 0.9375rem; --max: 1.5625rem; --rest: 24.325rem; }
+}
+.detail {
+  @media (width >= 640px) { margin: -0.375rem; max-height: calc(100dvh - var(--header) - 1.25rem); overflow-y: auto; padding: 0.375rem; }
+}
+</style>

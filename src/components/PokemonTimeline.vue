@@ -183,7 +183,7 @@ const places = computed(() => {
             <span aria-hidden="true" class="flex w-full items-center pt-4.5 pb-3.5">
               <span class="h-1 flex-1" :class="{ 'bg-line': i > 0 }"></span>
               <span
-                class="size-4.5 rounded-[4px] shadow-[0_0_0_5px_var(--ground)]"
+                class="knot size-4.5"
                 :class="i === chosen ? 'bg-accent' : stop.isHere ? 'bg-white' : 'bg-bar/60 group-hover:bg-bar'"
               ></span>
               <span class="h-1 flex-1" :class="{ 'bg-line': i < items.length - 1 }"></span>
@@ -203,7 +203,7 @@ const places = computed(() => {
       <div :key="timelines" class="on-panel mt-7.5 grid rounded-[10px]" aria-live="polite">
         <div
           v-for="(stop, i) in items" :key="stop.game"
-          class="col-start-1 row-start-1 grid min-h-53.5 grid-cols-[minmax(0,0.9fr)_minmax(0,1.05fr)_minmax(0,1.25fr)] gap-11 px-8.5 py-7.5"
+          class="panel grid gap-11 px-8.5 py-7.5"
           :class="{ invisible: i !== chosen }"
         >
           <div class="@container flex flex-col gap-2.5">
@@ -239,7 +239,7 @@ const places = computed(() => {
       <li
         v-for="(stop, i) in items" :key="stop.game"
         :aria-current="stop.isHere ? 'true' : null"
-        class="group relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 rounded-lg pb-4.5 last:pb-0 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ring) sm:pb-6"
+        class="stop group relative grid items-start gap-4 rounded-lg"
       >
         <span
           v-if="i < items.length - 1"
@@ -282,3 +282,12 @@ const places = computed(() => {
     </ol>
   </section>
 </template>
+
+<style scoped>
+.knot { border-radius: 4px; box-shadow: 0 0 0 5px var(--ground); } /* a gap in the line of time */
+.panel { grid-area: 1 / 1; min-height: 13.375rem; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.05fr) minmax(0, 1.25fr); }
+.stop { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 1.125rem; }
+.stop:last-child { padding-bottom: 0; }
+@media (width >= 40rem) { .stop { padding-bottom: 1.5rem; } }
+.stop:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
+</style>

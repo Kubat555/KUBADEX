@@ -354,7 +354,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
                 :class="{ 'pt-[0.16em]': /[é♀♂]/.test(nameOf(page.row)) }"
                 :style="{ '--em': lineEm(nameOf(page.row)) }"
               >{{ nameOf(page.row) }}</h1>
-              <div class="flex flex-col gap-3 sm:max-lg:flex-row sm:max-lg:flex-wrap sm:max-lg:items-center sm:max-lg:gap-x-5 lg:min-w-75 lg:flex-1 lg:pb-1.5">
+              <div class="kind flex flex-col gap-3">
                 <p class="flex gap-2"><TypeBadge v-for="type in page.row.types" :key="type" :type="type" /></p>
                 <p v-if="sublineOf(page.row)" class="font-display text-3xl leading-[0.9] text-balance">{{ sublineOf(page.row) }}</p>
                 <p class="text-[1.0625rem] leading-tight font-semibold">
@@ -374,7 +374,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
           >
             <img
               :src="artUrl(page.row.slug)" :alt="fullNameOf(page.row)" width="475" height="475"
-              class="mx-auto aspect-square w-full max-w-90 object-contain sm:max-w-118.75 sm:max-lg:self-center lg:row-span-2 xl:col-start-2 xl:row-start-1"
+              class="artwork mx-auto aspect-square w-full object-contain"
               :class="{ invisible: brokenArt.has(page.row.slug) }"
               @error="brokenArt.add(page.row.slug)"
             />
@@ -414,7 +414,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
               </div>
               <ul
                 v-if="abilities.length" :aria-label="t('pokemon.abilities', abilities.length)"
-                class="flex flex-col gap-3 leading-[1.45] text-pretty max-sm:border-t-2 max-sm:border-white/22 max-sm:pt-4 xl:border-t-2 xl:border-white/22 xl:pt-5.5"
+                class="abilities flex flex-col gap-3 leading-[1.45] text-pretty"
               >
                 <li v-for="a in abilities" :key="a.slug">
                   <strong class="font-bold">{{ a.hidden ? `${a.name} (${t('pokemon.hidden')})` : a.name }}.</strong>{{ effects ? ` ${effects[a.slug].short}` : '' }}
@@ -475,3 +475,20 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
     </div>
   </div>
 </template>
+
+<style scoped>
+.kind {
+  @media (40rem <= width < 64rem) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; }
+  @media (width >= 64rem) { min-width: 18.75rem; flex: 1; padding-bottom: 0.375rem; }
+}
+.artwork {
+  max-width: 22.5rem;
+  @media (width >= 40rem) { max-width: 29.6875rem; }
+  @media (40rem <= width < 64rem) { align-self: center; }
+  @media (width >= 64rem) { grid-row: span 2; }
+  @media (width >= 80rem) { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* a line above them where they stand under something */
+@media (width < 40rem) { .abilities { padding-top: 1rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
+@media (width >= 80rem) { .abilities { padding-top: 1.375rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
+</style>

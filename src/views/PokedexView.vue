@@ -63,11 +63,7 @@ const looksRight = [
   'blastoise', 'dialga', 'groudon', 'groudon-primal', 'ho-oh', 'koraidon', 'kyurem-black', 'lunala', 'miraidon', 'pikachu-starter',
   'reshiram', 'solgaleo', 'xerneas', 'yveltal', 'zacian-crowned', 'zekrom',
 ].includes(hero)
-const ART = [
-  'sm:right-2 sm:left-auto sm:w-68 lg:right-8 lg:w-88 xl:right-16 xl:w-100 min-[90rem]:right-7 min-[90rem]:w-118',
-  isLow ? 'sm:-top-4 lg:-top-10 xl:-top-12 min-[90rem]:-top-14' : 'sm:top-3 lg:-top-1 xl:-top-2 min-[90rem]:-top-4',
-  looksRight ? 'max-sm:top-20 left-[max(15rem,100%-9.5rem)] w-38' : 'max-sm:top-6 left-[max(17.25rem,100%-11rem)] w-49',
-].join(' ')
+const ART = `art-pokedex ${isLow ? 'is-low' : ''} ${looksRight ? 'looks-right' : ''}`
 
 // ---- filters ----
 // They live in the URL query (shareable, restored by Back); defaults are left out of it.
@@ -356,7 +352,7 @@ const activeFilters = computed(() => {
                 v-if="hasFilters"
                 type="button"
                 :class="{ 'max-sm:-ml-3': !activeFilters.length }"
-                class="press relative h-9 shrink-0 cursor-pointer rounded-lg px-3 text-[0.9375rem] font-bold max-sm:underline max-sm:underline-offset-4 max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1 sm:order-1 sm:h-12 sm:bg-control sm:px-4 sm:text-base sm:max-md:px-3"
+                class="reset press relative h-9 shrink-0 cursor-pointer rounded-lg px-3 text-[0.9375rem] font-bold"
                 @click="reset"
               >{{ t('common.reset') }}</button>
               <span role="status" class="font-semibold whitespace-nowrap text-soft max-sm:text-[0.9375rem]">{{ pokedex && hasFilters ? t('pokedex.found', filtered.length) : '' }}</span>
@@ -372,8 +368,7 @@ const activeFilters = computed(() => {
           ><Icon name="dice" /><span :class="{ 'max-md:sr-only': isShort }">{{ t('pokedex.random') }}</span></button>
         </div>
 
-        <!-- one line where it fits; with a large font size in the browser it wraps at any width -->
-        <TypeRow v-if="!isPhone" :types="TYPES" :chosen="filters.type" :label="t('pokedex.type')" class="[&>div]:flex-wrap!" @toggle="toggleType" />
+        <TypeRow v-if="!isPhone" :types="TYPES" :chosen="filters.type" :label="t('pokedex.type')" @toggle="toggleType" />
         <Sheet v-else full :open="sheetOpen" :title="t('pokedex.filters')" :close-label="t('common.close')" @close="sheetOpen = false">
           <div class="flex flex-col gap-7 pb-3 [&>div]:flex [&>div]:flex-col [&>div]:gap-3 [&_p]:font-display [&_p]:text-[2.125rem]">
             <div v-if="DEXES.length > 1">
@@ -445,3 +440,36 @@ const activeFilters = computed(() => {
     </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-pokedex {
+  left: max(17.25rem, 100% - 11rem); width: 12.25rem;
+  @media (width < 40rem) { top: 1.5rem; }
+  @media (width >= 40rem) { top: 0.75rem; right: 0.5rem; left: auto; width: 17rem; }
+  @media (width >= 64rem) { top: -0.25rem; right: 2rem; width: 22rem; }
+  @media (width >= 80rem) { top: -0.5rem; right: 4rem; width: 25rem; }
+  @media (width >= 90rem) { top: -1rem; right: 1.75rem; width: 29.5rem; }
+}
+.art-pokedex.looks-right {
+  @media (width < 40rem) { top: 5rem; left: max(15rem, 100% - 9.5rem); width: 9.5rem; }
+}
+.art-pokedex.is-low {
+  @media (width >= 40rem) { top: -1rem; }
+  @media (width >= 64rem) { top: -2.5rem; }
+  @media (width >= 80rem) { top: -3rem; }
+  @media (width >= 90rem) { top: -3.5rem; }
+}
+</style>
+
+<style scoped>
+/* a word on a phone, with a place to press larger than itself; a button on wider screens */
+@media (width < 40rem) {
+  .reset { text-decoration: underline; text-underline-offset: 4px; }
+  .reset::after { content: ''; position: absolute; inset: -0.25rem 0; }
+}
+@media (width >= 40rem) {
+  .reset { order: 1; height: 3rem; padding-inline: 1rem; background: var(--control); font-size: 1rem; line-height: 1.5; }
+}
+@media (40rem <= width < 48rem) { .reset { padding-inline: 0.75rem; } }
+</style>

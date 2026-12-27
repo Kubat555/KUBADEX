@@ -161,7 +161,7 @@ const NOTES = [['1', 'once'], ['×2', 'brace'], ['×2', 'pokerus']]
     <Band
       :title="t('ev.heading')"
       art="swellow"
-      art-class="-top-6.5 right-0.5 w-56 sm:-right-0.5 md:-top-7 md:right-1 md:w-66 lg:-top-8 lg:right-89 lg:w-66 xl:-top-7 xl:right-110 xl:w-83 min-[90rem]:-top-4 min-[90rem]:right-113 min-[90rem]:w-102.5"
+      art-class="art-ev"
       class="max-sm:[&_h1]:max-w-80 max-sm:[&_h1]:pt-19 lg:max-xl:[&_h1]:max-w-100"
     >
       <span class="sm:hidden">{{ t('ev.leadShort') }}</span>
@@ -258,6 +258,18 @@ const NOTES = [['1', 'once'], ['×2', 'brace'], ['×2', 'pokerus']]
     </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-ev {
+  top: -1.625rem; right: 0.125rem; width: 14rem;
+  @media (width >= 40rem) { right: -0.125rem; }
+  @media (width >= 48rem) { top: -1.75rem; right: 0.25rem; width: 16.5rem; }
+  @media (width >= 64rem) { top: -2rem; right: 22.25rem; width: 16.5rem; }
+  @media (width >= 80rem) { top: -1.75rem; right: 27.5rem; width: 20.75rem; }
+  @media (width >= 90rem) { top: -1rem; right: 28.25rem; width: 25.625rem; }
+}
+</style>
 
 <style scoped>
 .cards.is-middle { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
