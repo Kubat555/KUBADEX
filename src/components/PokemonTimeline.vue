@@ -305,7 +305,7 @@ const places = computed(() => {
 <style scoped>
 .knot { border-radius: 4px; box-shadow: 0 0 0 5px var(--ground); } /* a gap in the line of time */
 .track { display: grid; gap: 1.875rem; }
-.panel { grid-area: 1 / 1; gap: 1.5rem 2.75rem; grid-template-columns: minmax(18.5rem, 0.9fr) minmax(0, 1.05fr) minmax(0, 1.25fr); }
+.panel { grid-area: 1 / 1; gap: 1.5rem 2.75rem; grid-template-columns: minmax(min(18.5rem, 33%), 0.9fr) minmax(0, 1.05fr) minmax(0, 1.25fr); } /* the button needs 18.5rem */
 .open { align-self: start; margin-top: 0.375rem; padding-inline: 1.125rem; }
 /* beside the track: two columns and the text under both; one column if the letters of the browser are very large */
 .beside { grid-template-columns: var(--track) minmax(0, 1fr); }
