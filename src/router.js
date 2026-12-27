@@ -5,7 +5,7 @@ import { pageEntered, pageEntering } from './lib/pageTransition'
 import { gameOfRegion, speciesPath } from './lib/paths'
 import { usePrefsStore } from './stores/prefs'
 
-// Longest wait for the page transition before a saved scroll position is applied anyway.
+// Longest wait for the page transition before the window is scrolled anyway.
 // The out-in transition alone takes about 310 ms at 60 fps (leave + enter), and longer on a slow phone,
 // so the cap is generous: after-enter normally comes first, and the cap only matters when no transition runs.
 const PAGE_ENTER_TIMEOUT_MS = 1000
@@ -17,10 +17,11 @@ function reducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
-function afterPageEnter() {
+// `signal`: pageEntering() or pageEntered()
+function orTimeout(signal) {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, PAGE_ENTER_TIMEOUT_MS)
-    pageEntered().then(() => {
+    signal.then(() => {
       clearTimeout(timer)
       resolve()
     })
@@ -32,7 +33,7 @@ function afterPageEnter() {
 // unless it is not tall enough yet (it was evicted and loads anew). Any other page can grow for a moment after it has
 // entered, and the browser would shift the position with it: there the end of the transition is awaited.
 function readyToScroll(to, top) {
-  const entered = afterPageEnter()
+  const entered = orTimeout(pageEntered())
   if (!to.meta?.kept) return entered
   const isTall = () => document.documentElement.scrollHeight >= top + window.innerHeight
   return Promise.race([entered, pageEntering().then(() => (isTall() ? undefined : entered))])
@@ -54,14 +55,18 @@ export function scrollBehavior(to, from, saved) {
   // only the query changed (filters): stay where the user is
   if (to.path === from.path) return false
   const request = ++lastScroll
+  // the same page: no transition, so there is nothing to wait for
   if (pageKey(to) === pageKey(from)) {
-    if (saved) return saved // no transition, so there is nothing to wait for
+    if (saved) return saved
     if (isSameScreen(to, from)) return false
+    return to.name === 'pokemon' && !reducedMotion() ? { top: 0, behavior: 'smooth' } : { top: 0 }
   }
+  // The first page of a visit has no transition either. Any other one opens at the top once it is there: until then the old
+  // page is still on screen, and a long grid would jump to a place where it has no cards yet.
+  if (!saved && from === START_LOCATION) return { top: 0 }
+  const ready = saved ? readyToScroll(to, saved.top) : orTimeout(pageEntering())
   // a position that comes late must not land on the page of a newer navigation
-  if (saved) return readyToScroll(to, saved.top).then(() => (request === lastScroll ? saved : false))
-  if (to.name === 'pokemon' && from.name === 'pokemon' && !reducedMotion()) return { top: 0, behavior: 'smooth' }
-  return { top: 0 }
+  return ready.then(() => (request === lastScroll ? (saved ?? { top: 0 }) : false))
 }
 
 // --- addresses from the time when the site had five games and no game in the path ---
