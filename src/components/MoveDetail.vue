@@ -39,33 +39,50 @@ const numbers = computed(() => {
   ]
 })
 
-// ---- large tiles ----
+// ---- the blocks ----
+// Large tiles for up to nine, a wall of small ones for more; on a phone a wall longer than ten lines ends there until the visitor
+// asks for all of it.
 const LARGE = 9
-// how many tiles of 128px, a sprite at ×2, fit beside each other
-const maxCols = computed(() => (isFull.value ? 5 : isWide.value ? 4 : isDesktop.value ? 3 : 2))
+const PHONE = 38
+// how many columns a block may have: the most that a sprite at ×2 (large) or ×1 (wall) has room for, then fewer
+const largeCols = computed(() => (isFull.value ? [5, 4, 3, 2] : isWide.value ? [4, 3, 2] : isDesktop.value ? [3, 2] : [2]))
+const wallCols = computed(() => (isPhone.value ? [4, 3] : isFull.value ? [9, 8, 7, 6] : isWide.value ? [7, 6, 5] : isDesktop.value ? [5, 4] : [3]))
 
-/** Columns for `n` tiles, and how many of them the tile with the number takes, so that no line has a gap. */
-function layout(n) {
+// how many places stay free in the last line
+const freeIn = (places, cols) => (cols - (places % cols)) % cols
+
+/**
+ * Columns for `n` tiles, and how many of them the plate with the number takes, so that no line has a gap: one of `plates`, at
+ * most about half of a line, or a flat line of its own. Where nothing fits, or only with many more lines, the last `wide` tiles
+ * take two places each.
+ */
+function layout(n, columns, plates) {
   let best = null
-  for (let cols = maxCols.value; cols >= 2; cols--) {
-    const span = cols - (n % cols)
-    const cost = span + (2 * (n + span)) / cols // a wide number and many lines are both a loss
-    if (!best || cost < best.cost) best = { cols, span, cost }
+  for (const cols of columns) {
+    for (const plate of [...plates.filter((p) => p <= (cols + 1) / 2), cols]) {
+      const isLine = plate === cols
+      const wide = freeIn(n + plate, cols)
+      const lines = Math.ceil((n + (isLine ? 0 : plate)) / cols)
+      // a line more, a wider plate, a wide tile: each is a loss, the last one the largest
+      const cost = lines + (isLine ? 0.5 : plate - plates[0]) + 4 * wide
+      if (!best || cost < best.cost) best = { cols, plate, isLine, wide, cost }
+    }
   }
   return best
 }
 
 const blocks = computed(() => props.groups.map(({ id, mons }) => {
-  const text = t(`moves.by.${id}`, { n: mons.length, tm: props.move.machine }, mons.length)
-  if (mons.length > LARGE) return { id, mons, text, isWall: true }
-  const { cols, span } = layout(mons.length)
-  return { id, mons, text, cols, span, isLine: span === cols }
+  const n = mons.length
+  const block = { id, mons, text: t(`moves.by.${id}`, { n, tm: props.move.machine }, n) }
+  if (n <= LARGE) return { ...block, ...layout(n, largeCols.value, [1]) }
+  // ten full lines now, and nothing in them moves when the others come
+  if (isPhone.value && n > PHONE) return { ...block, isWall: true, cols: 4, plate: 2, wide: freeIn(n + 2, 4) }
+  return { ...block, isWall: true, ...layout(n, wallCols.value, [2, 3, 4]) }
 }))
 
 // ---- the wall ----
-// On a phone it ends after ten lines until the visitor asks for all. And a wall of 372 is too much work for the answer to one
-// click: as many tiles as can be on the first screen are there at once, the others come with the next frames.
-const PHONE = 38
+// A wall of 372 is too much work for the answer to one click: as many tiles as can be on the first screen are there at once, the
+// others come with the next frames.
 const FIRST = 18
 const STEP = 60
 const isOpen = ref({}) // id of a group → the visitor wants all of it
@@ -127,15 +144,25 @@ async function openAll({ id }, { currentTarget: button }) {
     </section>
 
     <template v-for="block in blocks" :key="block.id">
-      <div v-if="block.isWall" class="grid grid-cols-4 gap-1.5 [--name:calc((100vw-50px)/4-8px)] min-[640px]:grid-cols-[repeat(auto-fill,minmax(76px,1fr))] min-[640px]:gap-[7px] min-[640px]:[--name:68px]">
-        <h3 class="col-span-2 flex min-w-0 flex-col justify-between gap-1.5 rounded-lg bg-control px-3.25 pt-2.75 pb-2.5 text-sm leading-tight font-semibold min-[640px]:text-[0.9375rem]">
-          <span class="font-display text-[3.125rem] leading-[0.8] text-accent">{{ block.mons.length }}</span>
+      <div
+        v-if="block.isWall"
+        class="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-(--gap) [--gap:6px] [--name:calc((100cqi+var(--gap))/var(--cols)-var(--gap)-8px)] min-[640px]:[--gap:7px]"
+        :style="{ '--cols': block.cols }"
+      >
+        <!-- over two places the number stands over the text, in a wider plate beside it -->
+        <h3
+          class="flex min-w-0 rounded-lg bg-control px-3.25 leading-tight font-semibold"
+          :class="block.plate > 2 ? 'items-center gap-3 py-3 text-sm min-[640px]:text-base' : 'flex-col justify-between gap-1.5 pt-2.75 pb-2.5 text-sm min-[640px]:text-[0.9375rem]'"
+          :style="{ gridColumn: `span ${block.plate}` }"
+        >
+          <span class="font-display text-[3.125rem] text-accent" :class="block.plate > 2 ? 'leading-[0.72]' : 'leading-[0.8]'">{{ block.mons.length }}</span>
           {{ block.text }}
         </h3>
         <RouterLink
-          v-for="mon in wallOf(block)" :key="mon.id"
+          v-for="(mon, i) in wallOf(block)" :key="mon.id"
           :to="pokemonPath(game, mon.row)"
           class="lift flex scroll-my-2 min-w-0 flex-col items-center overflow-hidden rounded-[7px] bg-(--tile) pb-1.75 text-white"
+          :class="{ 'col-span-2': i >= block.mons.length - block.wide }"
           :style="{ '--tile': `var(--color-type-${mon.row.types[0]})` }"
         >
           <GameSprite :set="set" :slug="mon.row.slug" :box="64" />
@@ -158,7 +185,7 @@ async function openAll({ id }, { currentTarget: button }) {
         <h3
           class="flex min-w-0 rounded-lg bg-control font-semibold"
           :class="block.isLine ? 'items-center gap-3 px-3.25 py-3 text-sm min-[640px]:text-base' : 'flex-col justify-between gap-2 px-3.5 pt-4 pb-3.5 text-sm leading-tight min-[640px]:text-[0.9375rem]'"
-          :style="{ gridColumn: `span ${block.span}` }"
+          :style="{ gridColumn: `span ${block.plate}` }"
         >
           <span class="font-display leading-[0.72] text-accent" :class="block.isLine ? 'text-[3.125rem]' : 'text-[9.375rem]'">{{ block.mons.length }}</span>
           {{ block.text }}

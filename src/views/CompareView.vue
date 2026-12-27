@@ -205,8 +205,10 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
                   >{{ mon.row.bst }}</span>
                 </p>
               </div>
-              <dl class="grid gap-x-3 gap-y-2.75 text-[0.9375rem] leading-tight font-bold @min-[10.5rem]:grid-cols-2 @min-[17rem]:grid-cols-[1.2fr_1fr_1fr] @min-[17rem]:text-lg">
-                <div class="flex min-w-0 flex-col gap-0.5 @min-[10.5rem]:col-span-2 @min-[17rem]:col-span-1 @min-[17rem]:gap-1">
+              <!-- The longest word of an ability, "Synchronize", is 6em wide and has to fit into its column: that decides where the three
+                   columns start and how large the text is on a phone. -->
+              <dl class="grid gap-x-3 gap-y-2.75 text-[min(0.9375rem,13.3cqi)] leading-tight font-bold @min-[10.5rem]:grid-cols-2 @min-[17rem]:text-lg @min-[22.75rem]:grid-cols-[1.2fr_1fr_1fr]">
+                <div class="flex min-w-0 flex-col gap-0.5 @min-[10.5rem]:col-span-2 @min-[17rem]:gap-1 @min-[22.75rem]:col-span-1">
                   <dt class="text-[0.8125rem] font-normal text-soft @min-[17rem]:text-sm">{{ t('pokemon.abilities', mon.abilityNames.length) }}</dt>
                   <dd class="wrap-anywhere">{{ mon.abilityNames.join(' / ') }}</dd>
                 </div>
