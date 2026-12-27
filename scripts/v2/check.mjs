@@ -9,7 +9,7 @@ import { writeFileAtomic } from './lib/cache.mjs'
 import { listFiles } from './lib/files.mjs'
 import { BuildError, log } from './lib/log.mjs'
 import { loadManual } from './lib/manual.mjs'
-import { CACHE, MANUAL_DIR, OUT_DATA, OUT_MEDIA, ROOT } from './lib/paths.mjs'
+import { CACHE, COVER_SOURCES, MANUAL_DIR, OUT_COVERS, OUT_DATA, OUT_MEDIA, ROOT } from './lib/paths.mjs'
 import { sharp } from './media/encode.mjs'
 import { loadOutput } from './output.mjs'
 import { buildReport } from './report.mjs'
@@ -178,6 +178,7 @@ export async function checkBuild(sources) {
   await checkEvolutions(checks, out)
   checkEffects(checks, out)
   await checkMedia(checks, out)
+  await checkCovers(checks, out)
   const size = await checkBudgets(checks)
 
   const file = path.join(CACHE, 'report.md')
@@ -541,6 +542,15 @@ async function checkSheets(checks, files, sets) {
     return wrong.map(([slug]) => `${slug} (${name})`)
   })
   checks.none('a frame outside its atlas', outside)
+}
+
+/** A cover that is missing or left over: tools/covers.mjs was not run after a change in scripts/sources/covers. */
+async function checkCovers(checks, { meta }) {
+  const slugs = (await listFiles(COVER_SOURCES)).map(({ file }) => path.basename(file, '.webp'))
+  const games = meta.cartridges.filter((cartridge) => cartridge.versions).map((cartridge) => cartridge.slug)
+  checks.none('a box in scripts/sources/covers of no game', slugs.filter((slug) => !games.includes(slug)))
+  const pictures = (await listFiles(OUT_COVERS)).map(({ file }) => file)
+  checks.same('files in src/assets/covers', pictures, slugs.flatMap((slug) => [`${slug}.avif`, `${slug}-box.avif`]))
 }
 
 // --- budgets ---

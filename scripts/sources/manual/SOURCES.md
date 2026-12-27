@@ -113,3 +113,31 @@ Version group = VG. `vgs` lists the VGs where a value applies. `null` accuracy =
 | List of TMs in Pokémon Brilliant Diamond and Shining Pearl (T) | 4555033 |
 | Shaymin (Pokémon) | 4668840 |
 | Aegislash (Pokémon) | 4682033 |
+
+## Box covers
+
+`scripts/sources/covers/<slug>.webp`: the front of the American box of each game, whole, without a margin, WebP quality 95.
+`node scripts/v2/tools/covers.mjs` makes the pictures of the site from them, `src/assets/covers`. The covers belong to Nintendo, Game
+Freak and The Pokémon Company; if they ask, delete both folders: the site then shows the colour and the name of a game.
+
+**Switch, 10 boxes**: Nintendo of America, `assets.nintendo.com`. The addresses, sizes and sha256 are in `tools/covers.mjs`;
+`--download` fetches them (7.9 MB, 2026-12-27) and cuts off the white margin.
+
+**The other 28**: `https://raw.githubusercontent.com/libretro-thumbnails/<repository>/<commit>/Named_Boxarts/<name>.png`, brought in
+with `--import=<folder>` as `<slug>.png`. Every name begins with `Pokemon - `, those of the 3DS with `Pokemon `.
+
+| Repository @ commit | Names |
+|---|---|
+| `Nintendo_-_Game_Boy` @ `2b0fccaf232a82c1070fb0a003ab75a355fc077a` | `Red Version`, `Blue Version`: `(USA, Europe) (SGB Enhanced)`; `Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced)` |
+| `Nintendo_-_Game_Boy_Color` @ `f83b3c7bdf65edefbccd419b1f6d745eb76988f3` | `Gold Version`, `Silver Version`: `(USA, Europe) (SGB Enhanced) (GB Compatible)`; `Crystal Version (USA)` |
+| `Nintendo_-_Game_Boy_Advance` @ `a529df102e5d86724c112b0056cc9a81b60a2f58` | `Ruby Version`, `Sapphire Version`, `FireRed Version`, `LeafGreen Version`: `(USA, Europe) (Rev 1)`; `Emerald Version (USA, Europe)` |
+| `Nintendo_-_Nintendo_DS` @ `8f6d7d7f04257e160a093489a3958f1d768c560c` | `Diamond Version (USA, Australia) (Rev 5)`, `Pearl Version (USA) (Rev 5)`, `Platinum Version (USA) (Rev 1)`, `HeartGold Version (USA)`, `SoulSilver Version (USA, Australia)`; `Black Version`, `White Version`, `Black Version 2`, `White Version 2`: `(USA, Europe) (NDSi Enhanced)` |
+| `Nintendo_-_Nintendo_3DS` @ `a1e242aca9d194ba7c168e38e14c637ff206189f` | `X`, `Y`, `Omega Ruby`, `Alpha Sapphire`: `(USA)`; `Sun`, `Moon`, `Ultra Sun`, `Ultra Moon`: `(USA) (En,Ja,Fr,De,Es,It,Zh,Ko)` |
+
+Black 2 is the Canadian box, with a rating in two languages.
+
+## Pictures of the pages
+
+`src/assets/shell`: eight front sprites of Emerald, frames of the atlases in `public/media/v2` (lossless WebP), and `kecleon.avif`, the
+artwork of Kecleon (`public/media/v2/art/kecleon.avif`) made translucent except the eye and the zigzag, so that it takes the colour of
+the wall behind it.
