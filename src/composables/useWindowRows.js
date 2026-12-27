@@ -2,15 +2,15 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } fro
 
 /**
  * Which rows of a long card grid are in the page: `from` up to `to` (not included), those in view and `overscan` more on each
- * side. The window scrolls. All rows are `rowHeight()` high, the gap included; `count()` is the number of cards. The ref `rem`
- * gets the font size of the page, which `rowHeight()` may depend on: the user can change it in the browser.
+ * side. The window scrolls. All rows are `rowHeight()` high, the gap included; `count()` is the number of cards. The refs `cols`
+ * and `rem` get the number of columns and the font size of the page (the user can change it in the browser): `rowHeight()` may
+ * depend on them.
  *
  * `box` has the height of all `total` rows, `grid` is the CSS grid in it with the cards of these rows, moved down by `from`
  * rows. The number of columns is read from the grid, so the breakpoints stay in its classes. Both elements may come and go
  * with the state of the page: loading, an error, an empty list.
  */
-export function useWindowRows(box, grid, { rem, count, rowHeight, overscan = 3 }) {
-  const cols = ref(1)
+export function useWindowRows(box, grid, { cols, rem, count, rowHeight, overscan = 2 }) {
   const first = ref(0) // the rows in view
   const last = ref(0)
   const total = computed(() => Math.ceil(count() / cols.value))
@@ -88,5 +88,5 @@ export function useWindowRows(box, grid, { rem, count, rowHeight, overscan = 3 }
   // A shorter list moves the window, and its scroll event comes a frame later.
   watch(count, () => { if (isShown && box.value) update() }, { flush: 'post' })
 
-  return { cols, total, from, to }
+  return { total, from, to }
 }

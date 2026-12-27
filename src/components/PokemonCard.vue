@@ -3,12 +3,11 @@ import { spriteSlot } from '../lib/spriteSets'
 
 /**
  * Height of a card in px, whole: the grid needs it before the card is drawn. The texts and the space around them grow with
- * `rem`, the font size of the page (16, or what the user has set in the browser): 4.625 rem, and 1 more for the line of the
- * form. The sprite does not, nor do 13 px: the borders and the letters of the badges. A change of the markup below changes
- * these numbers.
+ * `rem`, the font size of the page (16, or what the user has set in the browser), the sprite does not. `compact` is the card
+ * of a grid with two columns, `hasSubline` one with a line for the form. A change of the markup below changes these numbers.
  */
-export const cardHeight = (spriteSet, hasSubline, rem) => (
-  Math.ceil(13 + (hasSubline ? 5.625 : 4.625) * rem) + spriteSlot(spriteSet).height
+export const cardHeight = (spriteSet, hasSubline, rem, compact) => (
+  Math.ceil(rem * ((compact ? 6.125 : 7.5) + (hasSubline ? 1.25 : 0))) + spriteSlot(spriteSet).height
 )
 
 // Without hover nobody sees the shiny sprites, so they are not loaded there.
@@ -21,8 +20,8 @@ import { useI18n } from 'vue-i18n'
 import { cartridge } from '../lib/cartridges'
 import { nameOf, sublineOf } from '../lib/names'
 import { pokemonPath } from '../lib/paths'
+import { lineEm } from '../lib/titleSize'
 import { dexNo } from '../lib/utils'
-import TypeBadge from './TypeBadge.vue'
 import GameSprite from './ui/GameSprite.vue'
 import Icon from './ui/Icon.vue'
 
@@ -36,33 +35,28 @@ const props = defineProps({
 const { t } = useI18n()
 
 const spriteSet = computed(() => cartridge(props.game).spriteSet)
+const slot = computed(() => spriteSlot(spriteSet.value))
 // Pictures of 3D models have no shiny layer: one screen of them weighs 260–320 KB.
-const hasShinyLayer = computed(() => {
-  const { isPixelArt, hasShiny } = spriteSlot(spriteSet.value)
-  return canHover && isPixelArt && hasShiny
-})
+const hasShinyLayer = computed(() => canHover && slot.value.isPixelArt && slot.value.hasShiny)
 
-// the first type's colour tints the border on hover
-const cardStyle = computed(() => ({
-  '--t': `color-mix(in srgb, var(--color-type-${props.pokemon.types[0]}) 55%, var(--color-line))`,
+const fieldStyle = computed(() => ({
+  '--tile': `var(--color-type-${props.pokemon.types[0]})`,
+  '--slot': `${slot.value.height}px`,
 }))
 </script>
 
 <template>
   <RouterLink
     :to="pokemonPath(game, pokemon)"
-    class="group relative block overflow-hidden rounded-xl border border-line bg-surface-1 p-3 transition-[translate,border-color,box-shadow] duration-(--dur-2) ease-out hover:-translate-y-1 hover:border-(--t) hover:shadow-lg hover:shadow-black/40"
-    :style="cardStyle"
+    class="group lift relative flex min-w-0 flex-col overflow-hidden rounded-lg bg-panel text-white"
   >
-    <!-- One line, whatever the font size: on a phone these numbers grow with it only as far as both fit. -->
-    <div class="flex items-start justify-between gap-1 text-[min(0.75rem,4vw)]/4 whitespace-nowrap text-dim">
-      <span class="num">{{ number === null ? '' : dexNo(number) }}</span>
-      <span class="num">{{ t('stats.bst') }} {{ pokemon.bst }}</span>
-    </div>
-
-    <!-- The slot of a sprite can be a few px wider than the content of a card on a phone: it is centred and may stick out.
+    <!-- The slot of a sprite can be a few px wider than the card on a small phone: it is centred, its edges are empty.
          The shiny sprite has the same outline as the normal one, lies on it and loads with it: hovering shows it at once. -->
-    <div class="my-0.5 flex justify-center">
+    <div
+      class="on-tile relative flex h-[calc(var(--slot)+1.625rem)] shrink-0 items-end justify-center sm:h-[calc(var(--slot)+2.5rem)]"
+      :style="fieldStyle"
+    >
+      <span class="num absolute font-display! normal-nums! top-2.25 left-2.5 z-1 text-2xl sm:top-2.75 sm:left-3">{{ number === null ? '' : dexNo(number) }}</span>
       <div class="relative shrink-0">
         <GameSprite :set="spriteSet" :slug="pokemon.slug" />
         <GameSprite
@@ -73,18 +67,29 @@ const cardStyle = computed(() => ({
           class="absolute inset-0 opacity-0 transition-opacity duration-(--dur-2) group-hover:opacity-100"
         />
       </div>
+      <Icon
+        v-if="hasShinyLayer"
+        name="sparkle"
+        class="pointer-events-none absolute right-2.5 bottom-2 opacity-0 transition-opacity duration-(--dur-2) group-hover:opacity-100"
+      />
     </div>
-    <Icon
-      v-if="hasShinyLayer"
-      name="sparkle"
-      class="pointer-events-none absolute top-9 right-3 text-accent opacity-0 transition-opacity duration-(--dur-2) group-hover:opacity-90"
-    />
 
-    <p class="-mx-2 truncate text-center font-display text-base leading-tight text-ink">{{ nameOf(pokemon) }}</p>
-    <p v-if="hasSubline" class="-mx-2 h-4 truncate text-center text-xs text-muted">{{ sublineOf(pokemon) }}</p>
-    <!-- low badges with letters of 11px, as cardHeight() counts them; narrower on a 320px phone -->
-    <div class="mt-1.5 flex justify-center gap-1 *:px-1.5 *:py-0.5 *:text-[11px] max-[359px]:*:px-1">
-      <TypeBadge v-for="type in pokemon.types" :key="type" :type="type" size="sm" />
+    <div class="@container px-2.75 pt-2.75 pb-3.25 sm:px-3.25 sm:pt-3.25 sm:pb-3.75">
+      <p
+        class="title-fit h-6 font-display leading-6 whitespace-nowrap [--max:1.6875rem] sm:h-6.5 sm:leading-6.5 sm:[--max:1.8125rem]"
+        :style="{ '--em': lineEm(nameOf(pokemon)) }"
+      >{{ nameOf(pokemon) }}</p>
+      <p v-if="hasSubline" class="mt-1 h-4 truncate text-[0.8125rem]/4 text-soft">{{ sublineOf(pokemon) }}</p>
+      <!-- In a list without that line the few forms have it beside the number, or all cards would keep an empty line for them. -->
+      <p
+        v-else-if="sublineOf(pokemon)"
+        class="absolute top-2 right-2.5 line-clamp-2 max-w-[calc(100%-4.5rem)] text-right text-[0.8125rem]/[1.15] font-semibold text-balance sm:top-2.75 sm:right-3"
+      >{{ sublineOf(pokemon) }}</p>
+      <!-- One line, whatever the font size: the letters shrink with the card. On the narrowest one two types need all of it. -->
+      <div class="mt-2 flex h-4 justify-between gap-1.5 text-[min(0.8125rem,9.4cqi)] leading-4 whitespace-nowrap @max-[8rem]:text-[min(0.8125rem,11.6cqi)] sm:mt-2.25 sm:h-4.25 sm:text-[min(0.875rem,9.4cqi)] sm:leading-4.25">
+        <span class="font-semibold">{{ pokemon.types.map((type) => t(`types.${type}`)).join(', ') }}</span>
+        <span class="num font-normal! text-soft normal-nums! @max-[8rem]:hidden"><span class="sr-only">{{ t('stats.bst') }} </span>{{ pokemon.bst }}</span>
+      </div>
     </div>
   </RouterLink>
 </template>

@@ -1,25 +1,34 @@
 <script setup>
-import { ref, shallowRef, computed, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import porygon from '../assets/shell/porygon2.webp'
+import snorlax from '../assets/shell/snorlax.webp'
+import games from '../data/v2/games.json'
 import typeCharts from '../data/v2/type-charts.json'
 import { loadDex, loadRows } from '../lib/api'
 import { cartridge, rulesetOf } from '../lib/cartridges'
+import { HERO } from '../lib/covers'
 import { dexLabel, dexList, eraRows } from '../lib/gameDex'
 import { nameOf } from '../lib/names'
 import { pokemonPath } from '../lib/paths'
 import { serializeQuery } from '../lib/queryState'
 import { normalize, searchPokemon } from '../lib/search'
+import { spriteSlot } from '../lib/spriteSets'
 import { STAT_ORDER } from '../lib/utils'
 import { useQueryState } from '../composables/useQueryState'
 import { useWindowRows } from '../composables/useWindowRows'
 import PokemonCard, { cardHeight } from '../components/PokemonCard.vue'
-import PokeballSpinner from '../components/PokeballSpinner.vue'
+import Band from '../components/ui/Band.vue'
+import Btn from '../components/ui/Btn.vue'
 import Chip from '../components/ui/Chip.vue'
+import Choice from '../components/ui/Choice.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import Icon from '../components/ui/Icon.vue'
-import PageHeader from '../components/ui/PageHeader.vue'
+import SearchField from '../components/ui/SearchField.vue'
+import Segmented from '../components/ui/Segmented.vue'
 import Sheet from '../components/ui/Sheet.vue'
+import Skeleton from '../components/ui/Skeleton.vue'
 import TypeRow from '../components/ui/TypeRow.vue'
 
 // KeepAlive keeps one grid per game (`meta.perGame` of the route), so the game of an instance never changes.
@@ -40,6 +49,25 @@ const hasOneList = gameGen === 1 || ['letsgo-kanto', 'national'].includes(defaul
 const DEXES = hasOneList ? [defaultDex] : [...dexes, 'national']
 const hasForms = gameGen >= 3 // Deoxys and Castform are the first Pokémon with several of them
 const GENERATIONS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
+
+// ---- the Pokémon in the band ----
+// It stands beside the title and the lead at every width, never under them. The artworks differ: a wide figure has much empty
+// space above it and goes up, and one that looks to the right would lose its head at the edge of a phone: there it is
+// smaller, but whole.
+const hero = HERO[props.game]
+const isLow = [
+  'charizard', 'groudon', 'groudon-primal', 'kyogre', 'kyogre-primal', 'kyurem-black', 'kyurem-white', 'lugia', 'necrozma-dawn',
+  'rayquaza', 'venusaur',
+].includes(hero)
+const looksRight = [
+  'blastoise', 'dialga', 'groudon', 'groudon-primal', 'ho-oh', 'koraidon', 'kyurem-black', 'lunala', 'miraidon', 'pikachu-starter',
+  'reshiram', 'solgaleo', 'xerneas', 'yveltal', 'zacian-crowned', 'zekrom',
+].includes(hero)
+const ART = [
+  'sm:right-2 sm:left-auto sm:w-68 lg:right-8 lg:w-88 xl:right-16 xl:w-100 min-[90rem]:right-7 min-[90rem]:w-118',
+  isLow ? 'sm:-top-4 lg:-top-10 xl:-top-12 min-[90rem]:-top-14' : 'sm:top-3 lg:-top-1 xl:-top-2 min-[90rem]:-top-4',
+  looksRight ? 'max-sm:top-20 left-[max(15rem,100%-9.5rem)] w-38' : 'max-sm:top-6 left-[max(17.25rem,100%-11rem)] w-49',
+].join(' ')
 
 // ---- filters ----
 // They live in the URL query (shareable, restored by Back); defaults are left out of it.
@@ -141,55 +169,94 @@ function goRandom() {
 }
 
 // ---- the grid: only the rows in view ----
-const rem = ref(16) // the font size of the page, measured by useWindowRows
-const gapPx = computed(() => Math.round(0.75 * rem.value)) // between the rows, like `gap-x-3` between the columns
-// The line for the form is there if any card before the filters needs it, so a filter does not change the height of the cards.
-const hasSubline = computed(() => (
-  isSearching.value ? searchable.value.some((row) => row.label) : cards.value.some(({ row }) => row.label)
-))
-const cardPx = computed(() => cardHeight(spriteSet, hasSubline.value, rem.value))
+const cols = ref(1) // both are measured by useWindowRows
+const rem = ref(16) // the font size of the page
+const isCompact = computed(() => cols.value === 2) // the smaller cards of a phone
+const gapPx = computed(() => Math.round((isCompact.value ? 0.625 : 0.875) * rem.value)) // between the rows, like `gap-x` between the columns
+// The line for the form is there only in the lists with forms. It is there if any card before the filters needs it, so a
+// filter does not change the height of the cards.
+const hasSubline = computed(() => {
+  if (isSearching.value) return searchable.value.some((row) => row.label)
+  return withForms.value && cards.value.some(({ row }) => row.label)
+})
+const cardPx = computed(() => cardHeight(spriteSet, hasSubline.value, rem.value, isCompact.value))
 const rowPx = computed(() => cardPx.value + gapPx.value)
 
 const box = ref(null)
 const grid = ref(null)
-const { cols, total, from, to } = useWindowRows(box, grid, { rem, count: () => filtered.value.length, rowHeight: () => rowPx.value })
+const { total, from, to } = useWindowRows(box, grid, { cols, rem, count: () => filtered.value.length, rowHeight: () => rowPx.value })
 const visible = computed(() => filtered.value.slice(from.value * cols.value, to.value * cols.value))
 
-// ---- texts ----
-const listName = (dex) => {
-  if (dex !== 'national') return dexLabel(props.game, dex, t)
-  return props.game === 'national' ? t('shelf.all') : t('pokedex.inGame')
+const COLUMNS = 'grid grid-cols-2 gap-x-2.5 sm:grid-cols-3 sm:gap-x-3.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 min-[90rem]:grid-cols-7'
+const slotPx = computed(() => `${spriteSlot(spriteSet).height}px`) // for the empty cards while the list loads
+
+// ---- the width of the window ----
+// `change` of a media query comes after `resize`. The grid measures itself on `resize` to keep the Pokémon at the top of the
+// window there, and by then the page above it must have its new height: this listener is older, so it is called first.
+// `change` is for another font size in the browser, which is no `resize`.
+function useMedia(query) {
+  const media = window.matchMedia(query)
+  const matches = ref(media.matches)
+  const update = () => { matches.value = media.matches }
+  window.addEventListener('resize', update)
+  media.addEventListener('change', update)
+  onScopeDispose(() => {
+    window.removeEventListener('resize', update)
+    media.removeEventListener('change', update)
+  })
+  return matches
 }
-// the size of the list without the filters
-const subtitle = computed(() => (
-  pokedex.value
-    ? `${listName(pokedex.value.dex)} · ${t('pokedex.count', { n: species.value.length })}`
-    : listName(filters.value.dex)
-))
-const genName = (gen) => t('shelf.generation', { n: GENERATIONS[gen - 1] })
+const isPhone = useMedia('(max-width: 639px)') // as in Sheet: the filters are in a sheet there, on wider screens in place
+const isNarrow = useMedia('(max-width: 47.99rem)') // below `md` the row of the filters is full with the generation in it
+const isWide = useMedia('(min-width: 90rem)') // the tabs of the lists have room for the numbers
+
+const sheetOpen = ref(false)
+watch(isPhone, () => { sheetOpen.value = false })
+
+// ---- texts ----
+const listName = (dex) => (dex === 'national' ? t('pokedex.inGame') : dexLabel(props.game, dex, t))
+// How many Pokémon a list has without the filters. The data of the site know it for the regional ones before anything loads.
+const inGame = computed(() => (pokedex.value ? new Set(pokedex.value.rows.map(({ species: id }) => id)).size : null))
+const sizeOf = (dex) => (
+  dex === 'national' && props.game !== 'national' ? inGame.value : games.dexes.find(({ slug }) => slug === dex).size
+)
+const lead = computed(() => {
+  const { dex } = filters.value
+  const size = sizeOf(dex)
+  const n = size ?? 100
+  const text = props.game === 'national'
+    ? t('pokedex.leadNational', { n })
+    : dex === 'national'
+      ? t('pokedex.leadAll', { n, game: gameName })
+      : t('pokedex.lead', { n, dex: listName(dex).replaceAll(' ', '\u00a0') }) // no line break inside of "Crown Tundra"
+  return { text, isMissing: size === null }
+})
+const dexOptions = computed(() => DEXES.map((dex) => {
+  const n = isWide.value ? sizeOf(dex) : null
+  return { value: dex, label: n === null ? listName(dex) : t('pokedex.dexOption', { dex: listName(dex), n }) }
+}))
+// a generation is chosen within everything in the game, so it goes with that list
+const chooseDex = (dex) => set({ dex, gen: '' })
+
 const SORT_KEYS = { id: 'pokedex.sortId', name: 'pokedex.sortName', bst: 'stats.total' } // the base stats use `stats.<id>`
 const sortLabel = (sort) => t(SORT_KEYS[sort] ?? `stats.${sort}`)
+const sortOptions = computed(() => SORTS.map((value) => ({ value, label: sortLabel(value) })))
 
-const selects = computed(() => {
-  const list = [{ key: 'sort', label: t('pokedex.sort'), options: SORTS.map((value) => ({ value, label: sortLabel(value) })) }]
-  if (filters.value.dex === 'national') {
-    const gens = pokedex.value ? [...new Set(species.value.map(({ row }) => genOf(row)))].sort() : []
-    const options = gens.map((gen) => ({ value: String(gen), label: genName(gen) }))
-    list.unshift({ key: 'gen', label: t('pokedex.gen'), options: [{ value: '', label: t('pokedex.genAny') }, ...options] })
-  }
-  if (DEXES.length > 1) {
-    list.unshift({ key: 'dex', label: t('pokedex.dex'), options: DEXES.map((value) => ({ value, label: listName(value) })) })
-  }
-  return list
-})
-// a generation is chosen within everything in the game, so it goes with that list
-const choose = (key, value) => set(key === 'dex' ? { dex: value, gen: '' } : { [key]: value })
+const genName = (gen) => t('shelf.generation', { n: GENERATIONS[gen - 1] })
+const hasGens = computed(() => filters.value.dex === 'national') // the only list with a filter by generation
+const gens = computed(() => (hasGens.value && pokedex.value ? [...new Set(species.value.map(({ row }) => genOf(row)))].sort() : []))
+// `label`: the whole name in the list of the system, only the numeral in the row of buttons on a phone
+const genOptions = (label) => [
+  { value: '', label: t('pokedex.genAny') },
+  ...gens.value.map((gen) => ({ value: String(gen), label: label(gen) })),
+]
+const formsOptions = computed(() => [{ value: false, label: t('pokedex.formsHide') }, { value: true, label: t('pokedex.formsShow') }])
 
 // Everything set in the filter sheet (the search field stays in view), as removable chips under the search row
 // on a phone; their number is on the button that opens the sheet.
 const activeFilters = computed(() => {
   const { type, dex, gen, sort } = filters.value
-  const chip = (key, label, off) => ({ key, label, color: 'var(--color-dexglow)', remove: () => set(off) })
+  const chip = (key, label, off) => ({ key, label, color: null, remove: () => set(off) })
   const list = type.map((x) => ({ key: `type-${x}`, label: t(`types.${x}`), color: `var(--color-type-${x})`, remove: () => toggleType(x) }))
   if (dex !== defaultDex) list.push(chip('dex', listName(dex), { dex: defaultDex, gen: '' }))
   if (gen) list.push(chip('gen', genName(gen), { gen: '' }))
@@ -197,140 +264,178 @@ const activeFilters = computed(() => {
   if (sort !== 'id') list.push(chip('sort', t('pokedex.sortChip', { name: sortLabel(sort) }), { sort: 'id' }))
   return list
 })
-
-const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show the filters in place
 </script>
 
 <template>
-  <div class="wrap py-6">
-    <PageHeader :title="gameName" :data-game="game" class="[&_h1]:text-game-ink">{{ subtitle }}</PageHeader>
+  <div>
+    <Band :title="t('nav.pokedex')" :art="hero" :art-class="ART">
+      <!-- Two lines high on a phone, also with a short text; it keeps its place until the number of all in the game is known. -->
+      <span class="block text-balance max-sm:min-h-[2.9em] max-sm:w-[min(16.75rem,calc(100vw-2rem))] sm:max-md:max-w-80" :class="{ invisible: lead.isMissing }">{{ lead.text }}</span>
+      <template v-if="DEXES.length > 1 && !isPhone" #below>
+        <Segmented
+          :model-value="filters.dex"
+          :options="dexOptions"
+          :label="t('nav.pokedex')"
+          class="max-lg:max-w-[calc(100%-15rem)] lg:max-w-[calc(100%-22rem)] xl:max-w-[calc(100%-26rem)] min-[90rem]:max-w-none"
+          @update:model-value="chooseDex"
+        />
+      </template>
+    </Band>
 
-    <!-- filters: a panel on wider screens; on a phone the search row, a sheet with the rest and the active filters -->
-    <section
-      :aria-label="t('pokedex.filters')"
-      class="animate-fadeup mb-4 sm:mb-6 sm:rounded-2xl sm:border sm:border-line sm:bg-surface-1 sm:p-4"
-      style="animation-delay: 60ms"
-    >
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-y-3">
-        <div class="flex w-full gap-2 sm:contents">
-          <input
+    <div class="wrap pt-4.5 pb-10 sm:pt-6.5 sm:pb-18">
+      <section :aria-label="t('pokedex.filters')" class="mb-4 flex flex-col gap-3 sm:mb-5.5">
+        <!-- A phone: the search and two buttons, under them the active filters. From 640px two rows, and one as soon as all fit. -->
+        <div
+          class="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-2.5"
+          :class="hasGens ? 'xl:flex' : 'lg:flex'"
+        >
+          <SearchField
             v-model="searchText"
-            type="search"
             maxlength="40"
-            :aria-label="t('pokedex.search')"
+            :label="t('pokedex.search')"
             :placeholder="t('pokedex.searchPlaceholder')"
-            class="h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-1 px-3 text-base text-ink placeholder:text-dim focus:border-lens sm:w-56 sm:flex-none sm:text-sm"
+            class="flex-1 max-sm:min-w-40 max-sm:[&_input]:pr-1.5 max-sm:[&_input]:pl-9.5 max-sm:[&_input]:placeholder:text-[0.9375rem] lg:flex-[0_1_18rem] min-[90rem]:basis-85"
           />
-          <button
-            type="button"
-            :title="t('pokedex.randomHint')"
-            class="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-line-strong font-display text-base uppercase tracking-[1px] text-muted transition-colors duration-(--dur-1) hover:border-dexglow hover:text-ink active:translate-y-px sm:px-3"
-            @click="goRandom"
+          <template v-if="isPhone">
+            <button
+              type="button"
+              :title="t('pokedex.randomHint')"
+              :aria-label="t('pokedex.random')"
+              class="press inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-control"
+              @click="goRandom"
+            ><Icon name="dice" /></button>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              :aria-expanded="sheetOpen"
+              class="press relative flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-control px-3.5 text-[0.9375rem] font-bold"
+              @click="sheetOpen = true"
+            >
+              <Icon name="filter" :size="18" /><span class="max-[374px]:sr-only">{{ t('pokedex.filters') }}</span>
+              <span v-if="activeFilters.length" class="num absolute -top-1.5 -right-1.5 flex h-5.5 min-w-5.5 items-center justify-center rounded-md bg-accent px-1 text-sm leading-none text-on-light">{{ activeFilters.length }}</span>
+            </button>
+          </template>
+
+          <!-- "46 found" and Reset are at the end of a row that is there anyway: nothing moves when they come and go. On a phone
+               the row takes no place without filters, but stays in the page, or its first number would not be read out. -->
+          <div
+            class="flex flex-wrap items-center gap-2 max-sm:basis-full sm:col-span-full sm:gap-2.5"
+            :class="[hasGens ? 'xl:contents' : 'lg:contents', isPhone ? { 'sr-only': !hasFilters } : 'order-1']"
           >
-            <Icon name="dice" /><span class="sr-only sm:not-sr-only">{{ t('pokedex.random') }}</span>
-          </button>
-          <!-- no letter-spacing (unlike the other display-font buttons): with 1px per letter this phone-only button
-               leaves the search field too narrow for the whole EN placeholder at 375px -->
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            :aria-expanded="sheetOpen"
-            class="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line-strong px-3 font-display text-base uppercase text-ink transition-colors duration-(--dur-1) active:translate-y-px sm:hidden"
-            @click="sheetOpen = true"
-          >
-            <Icon name="filter" />{{ t('pokedex.filters') }}
-            <span v-if="activeFilters.length" class="num grid h-5 min-w-5 place-items-center rounded bg-dexglow px-1 text-xs text-bg">{{ activeFilters.length }}</span>
-          </button>
-        </div>
-
-        <!-- wider screens: `contents` lays the controls into this row and the chip rows under it -->
-        <Sheet :open="sheetOpen" :title="t('pokedex.filters')" :close-label="t('common.close')" class="contents" @close="sheetOpen = false">
-          <div class="flex flex-col gap-5 pb-2 sm:contents">
-            <label v-for="{ key, label, options } in selects" :key="key" class="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <span class="eyebrow">{{ label }}</span>
-              <span class="relative">
-                <select
-                  :value="filters[key]"
-                  class="h-10 w-full appearance-none rounded-lg border border-line-strong bg-surface-1 pr-9 pl-3 text-base text-ink focus:border-lens sm:w-auto sm:text-sm"
-                  @change="choose(key, $event.target.value)"
-                >
-                  <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
-                </select>
-                <Icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
-              </span>
-            </label>
-
-            <Chip v-if="hasForms" :pressed="withForms" class="self-start sm:self-auto" @click="set({ forms: !withForms })">{{ t('pokedex.forms') }}</Chip>
-
-            <div class="min-w-0 sm:order-1 sm:basis-full">
-              <p aria-hidden="true" class="eyebrow mb-2 sm:hidden">{{ t('pokedex.type') }}</p>
-              <TypeRow :types="TYPES" :chosen="filters.type" :label="t('pokedex.type')" @toggle="toggleType" />
+            <template v-if="isPhone">
+              <!-- 36px high, but a finger has 44 -->
+              <button
+                v-for="{ key, label, color, remove } in activeFilters"
+                :key="key"
+                type="button"
+                :aria-label="t('pokedex.removeFilter', { name: label })"
+                class="press relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg pr-2 pl-3 text-[0.9375rem] font-semibold whitespace-nowrap after:absolute after:inset-x-0 after:-inset-y-1"
+                :style="{ backgroundColor: color ?? 'var(--control)' }"
+                @click="remove"
+              >{{ label }}<Icon name="close" :size="16" /></button>
+            </template>
+            <template v-else>
+              <Choice :model-value="filters.sort" :options="sortOptions" :label="t('pokedex.sort')" :class="{ 'max-md:*:first:sr-only': hasGens }" @update:model-value="(sort) => set({ sort })" />
+              <Choice
+                v-if="hasGens"
+                :model-value="filters.gen"
+                :options="genOptions(genName)"
+                :label="t('pokedex.gen')"
+                class="*:first:sr-only"
+                @update:model-value="(gen) => set({ gen })"
+              />
+              <Chip v-if="hasForms" :pressed="withForms" @click="set({ forms: !withForms })">{{ t(hasGens && isNarrow ? 'pokedex.formsTitle' : 'pokedex.forms') }}</Chip>
+            </template>
+            <div class="flex items-center gap-2 max-sm:min-w-37 max-sm:flex-1 max-sm:justify-between sm:ml-auto sm:gap-2.5">
+              <button
+                v-if="hasFilters"
+                type="button"
+                :class="{ 'max-sm:-ml-3': !activeFilters.length }"
+                class="press relative h-9 shrink-0 cursor-pointer rounded-lg px-3 text-[0.9375rem] font-bold max-sm:underline max-sm:underline-offset-4 max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1 sm:order-1 sm:h-12 sm:bg-control sm:px-4 sm:text-base sm:max-md:px-3"
+                @click="reset"
+              >{{ t('common.reset') }}</button>
+              <span role="status" class="font-semibold whitespace-nowrap text-soft max-sm:text-[0.9375rem]">{{ pokedex && hasFilters ? t('pokedex.found', filtered.length) : '' }}</span>
             </div>
           </div>
-        </Sheet>
 
-        <!-- Under the types on wider screens: it comes and goes with the filters, and must not move them under the pointer.
-             Without filters it takes no place there, but stays in the page, or its first number would not be read out. -->
-        <div class="flex w-full flex-wrap items-center gap-2 sm:order-2 sm:gap-3" :class="{ 'sm:sr-only': !hasFilters }">
           <button
-            v-for="f in activeFilters"
-            :key="f.key"
+            v-if="!isPhone"
             type="button"
-            :aria-label="t('pokedex.removeFilter', { name: f.label })"
-            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-(--chip) bg-[color-mix(in_srgb,var(--chip)_24%,transparent)] pr-1.5 pl-2.5 font-display text-base leading-none uppercase whitespace-nowrap text-ink active:translate-y-px sm:hidden"
-            :style="{ '--chip': f.color }"
-            @click="f.remove()"
-          >
-            {{ f.label }}<Icon name="close" />
-          </button>
-          <button
-            v-if="hasFilters"
-            type="button"
-            class="h-8 text-sm text-muted underline decoration-line2 transition-colors duration-(--dur-1) hover:text-ink"
-            @click="reset"
-          >{{ t('common.reset') }}</button>
-          <!-- without filters the number is in the header of the page -->
-          <span role="status" class="num ml-auto text-xs text-muted sm:ml-0">{{ pokedex && hasFilters ? t('pokedex.found', filtered.length) : '' }}</span>
+            :title="t('pokedex.randomHint')"
+            class="press inline-flex h-12 shrink-0 cursor-pointer items-center gap-2.25 rounded-lg bg-control px-4 text-base font-semibold whitespace-nowrap"
+            @click="goRandom"
+          ><Icon name="dice" />{{ t('pokedex.random') }}</button>
         </div>
-      </div>
-    </section>
 
-    <!-- grid -->
-    <EmptyState v-if="failed" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
-      <template #actions>
-        <button
-          type="button"
-          :disabled="loading"
-          :aria-busy="loading"
-          class="inline-flex h-10 items-center rounded-lg border border-line-strong bg-surface-2 px-4 font-display text-base uppercase tracking-[1px] text-ink transition-colors duration-(--dur-1) hover:border-dexglow active:translate-y-px disabled:opacity-60"
-          @click="load"
-        >{{ t('common.retry') }}</button>
-      </template>
-    </EmptyState>
-    <PokeballSpinner v-else-if="!pokedex" />
-    <EmptyState v-else-if="!filtered.length" :title="t('pokedex.empty')" :hint="t('pokedex.emptyHint')">
-      <template #actions>
-        <button
-          type="button"
-          class="h-10 rounded-lg border border-line-strong px-4 font-display text-base uppercase tracking-[1px] text-ink transition-colors duration-(--dur-1) hover:border-dexglow active:translate-y-px"
-          @click="reset"
-        >{{ t('pokedex.resetFilters') }}</button>
-      </template>
-    </EmptyState>
-    <div v-else ref="box" :style="{ height: `${total * rowPx - gapPx}px` }">
-      <div
-        ref="grid"
-        class="grid grid-cols-2 gap-x-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
-        :style="{ gridAutoRows: `${cardPx}px`, rowGap: `${gapPx}px`, transform: `translateY(${from * rowPx}px)` }"
-      >
-        <PokemonCard
-          v-for="{ row, number } in visible"
-          :key="row.id"
-          :pokemon="row"
-          :number="number"
-          :game="game"
-          :has-subline="hasSubline"
-        />
+        <!-- one line where it fits; with a large font size in the browser it wraps at any width -->
+        <TypeRow v-if="!isPhone" :types="TYPES" :chosen="filters.type" :label="t('pokedex.type')" class="[&>div]:flex-wrap!" @toggle="toggleType" />
+        <Sheet v-else full :open="sheetOpen" :title="t('pokedex.filters')" :close-label="t('common.close')" @close="sheetOpen = false">
+          <div class="flex flex-col gap-7 pb-3 [&>div]:flex [&>div]:flex-col [&>div]:gap-3 [&_p]:font-display [&_p]:text-[2.125rem]">
+            <div v-if="DEXES.length > 1">
+              <p aria-hidden="true">{{ t('nav.pokedex') }}</p>
+              <Segmented :model-value="filters.dex" :options="dexOptions" :label="t('nav.pokedex')" class="w-full" @update:model-value="chooseDex" />
+            </div>
+            <div>
+              <p aria-hidden="true">{{ t('pokedex.typeTitle') }}</p>
+              <TypeRow :types="TYPES" :chosen="filters.type" :label="t('pokedex.type')" @toggle="toggleType" />
+            </div>
+            <div>
+              <p aria-hidden="true">{{ t('pokedex.sortTitle') }}</p>
+              <Segmented :model-value="filters.sort" :options="sortOptions" :label="t('pokedex.sortTitle')" class="w-full" @update:model-value="(sort) => set({ sort })" />
+            </div>
+            <div v-if="hasGens">
+              <p aria-hidden="true">{{ t('pokedex.gen') }}</p>
+              <Segmented
+                :model-value="filters.gen"
+                :options="genOptions((gen) => GENERATIONS[gen - 1])"
+                :label="t('pokedex.gen')"
+                class="w-full *:min-w-11"
+                @update:model-value="(gen) => set({ gen })"
+              />
+            </div>
+            <div v-if="hasForms">
+              <p aria-hidden="true">{{ t('pokedex.formsTitle') }}</p>
+              <Segmented :model-value="withForms" :options="formsOptions" :label="t('pokedex.formsTitle')" class="w-full" @update:model-value="(forms) => set({ forms })" />
+            </div>
+          </div>
+          <template #footer>
+            <div class="flex gap-2.5 border-t-2 border-line bg-panel px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <Btn primary class="flex-1" @click="sheetOpen = false">{{ t('pokedex.show', { n: filtered.length }) }}</Btn>
+              <Btn @click="reset">{{ t('common.reset') }}</Btn>
+            </div>
+          </template>
+        </Sheet>
+      </section>
+
+      <!-- grid -->
+      <EmptyState v-if="failed" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')" class="on-panel rounded-[10px]">
+        <template #picture><img :src="porygon" alt="" width="128" height="128" class="pixelated" /></template>
+        <template #actions><Btn primary :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn></template>
+      </EmptyState>
+      <!-- the cards to come, empty; the first screen of a phone and of a wide window -->
+      <div v-else-if="!pokedex" aria-busy="true" :class="COLUMNS" class="gap-y-2.5 sm:gap-y-3.5" :style="{ '--slot': slotPx }">
+        <p class="sr-only">{{ t('common.loading') }}</p>
+        <Skeleton v-for="i in 28" :key="i" h="auto" :rounded="8" class="min-h-[calc(var(--slot)+6.125rem)] sm:min-h-[calc(var(--slot)+7.5rem)]" />
+      </div>
+      <EmptyState v-else-if="!filtered.length" :title="t('pokedex.empty')" :hint="t('pokedex.emptyHint')" class="on-panel rounded-[10px]">
+        <template #picture><img :src="snorlax" alt="" width="128" height="128" class="pixelated" /></template>
+        <template #actions><Btn primary @click="reset">{{ t('pokedex.resetFilters') }}</Btn></template>
+      </EmptyState>
+      <div v-else ref="box" :style="{ height: `${total * rowPx - gapPx}px` }">
+        <div
+          ref="grid"
+          :class="COLUMNS"
+          :style="{ gridAutoRows: `${cardPx}px`, rowGap: `${gapPx}px`, transform: `translateY(${from * rowPx}px)` }"
+        >
+          <PokemonCard
+            v-for="{ row, number } in visible"
+            :key="row.id"
+            :pokemon="row"
+            :number="number"
+            :game="game"
+            :has-subline="hasSubline"
+          />
+        </div>
       </div>
     </div>
   </div>
