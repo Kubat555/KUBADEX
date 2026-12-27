@@ -10,6 +10,7 @@ import { listFiles } from './lib/files.mjs'
 import { BuildError, log } from './lib/log.mjs'
 import { loadManual } from './lib/manual.mjs'
 import { CACHE, MANUAL_DIR, OUT_DATA, OUT_MEDIA, ROOT } from './lib/paths.mjs'
+import { sharp } from './media/encode.mjs'
 import { loadOutput } from './output.mjs'
 import { buildReport } from './report.mjs'
 import { SPRITE_SETS } from './sources.mjs'
@@ -176,11 +177,11 @@ export async function checkBuild(sources) {
   checkHiddenAbilities(checks, out)
   await checkEvolutions(checks, out)
   checkEffects(checks, out)
-  const media = await checkMedia(checks, out)
+  await checkMedia(checks, out)
   const size = await checkBudgets(checks)
 
   const file = path.join(CACHE, 'report.md')
-  await writeFileAtomic(file, await buildReport({ out, checks, media, size, sources }))
+  await writeFileAtomic(file, await buildReport({ out, checks, size, sources }))
   log(`  checks: ${checks.count}, errors: ${checks.errors.length}`)
   log(`  report: ${path.relative(ROOT, file)}`)
   if (checks.errors.length) {
@@ -488,63 +489,58 @@ function checkEffects(checks, { moves, en, orderOf }) {
 // --- pictures and cries ---
 
 /**
- * Every Pokémon of a game has a picture and a cry there, its own or that of another set or form. Returns how they were
- * found: `{ pairs, pictures, cries }`, each a Map of the place → cartridge and Pokémon; null without media.
+ * Every Pokémon of a game has a picture and a cry at the address that the site asks for, without a search in other places:
+ * the picture is a frame of the sprite set of the game, or home/<slug>.avif if that set is HOME.
  */
-async function checkMedia(checks, out) {
+async function checkMedia(checks, { meta, index, rowsOf }) {
   const files = new Set((await listFiles(OUT_MEDIA)).map(({ file }) => file))
-  const hasManifest = files.has('manifest.json')
-  checks.ok('no public/media/v2/manifest.json: pictures and cries are not checked, run the media phase', hasManifest)
-  if (!hasManifest) return null
-  const { missing, sets } = JSON.parse(await fs.readFile(path.join(OUT_MEDIA, 'manifest.json'), 'utf8'))
+  checks.ok('no public/media/v2: pictures and cries are not checked, run the media phase', files.size)
+  if (!files.size) return
 
-  // Without these two the search below would hide a lost atlas: it goes on to the next place.
-  checks.same('sprite sets in manifest.json', Object.keys(sets), Object.keys(SPRITE_SETS))
-  const lost = Object.entries(sets).flatMap(([set, { files: atlases, frames, shiny = {} }]) =>
-    [...Object.entries(frames), ...Object.entries(shiny)]
-      .filter(([, [atlas]]) => !files.has(atlases[atlas]))
-      .map(([slug]) => `${slug} (${set})`),
+  const sets = new Map()
+  for (const file of files) {
+    if (path.dirname(file) !== 'sets') continue
+    sets.set(path.basename(file, '.json'), JSON.parse(await fs.readFile(path.join(OUT_MEDIA, file), 'utf8')))
+  }
+  const names = Object.entries(SPRITE_SETS).flatMap(([set, { shiny }]) => (shiny ? [set, `${set}-shiny`] : [set]))
+  checks.same('files in sets/', [...sets.keys()], names.filter((name) => name !== 'home'))
+  await checkSheets(checks, files, sets)
+
+  const pictureless = ['art', 'home'].flatMap((folder) =>
+    index.map(({ slug }) => `${folder}/${slug}.avif`).filter((file) => !files.has(file)),
   )
-  checks.none('sprites whose atlas is missing', lost)
+  checks.none('a Pokémon without artwork or a HOME picture', pictureless)
 
-  const without = { art: new Set(missing.art), home: new Set(missing.home) }
-  const silent = { latest: new Set(missing.cries.latest), legacy: new Set(missing.cries.legacy) }
-  const inSet = (set, { slug }) => sets[set]?.frames[slug] && sets[set].files[sets[set].frames[slug][0]]
-  const inFolder = (folder, { slug }) => (without[folder].has(slug) ? null : `${folder}/${slug}.avif`)
-  const cry = (era, { id }) => (silent[era].has(id) ? null : `cries/${era}/${id}.mp3`)
+  const pairs = meta.cartridges.flatMap((cartridge) => rowsOf(cartridge).map((row) => ({ cartridge, row })))
+  const without = (test) => pairs.filter((pair) => !test(pair)).map(({ cartridge, row }) => `${row.slug} (${cartridge.slug})`)
+  const hasPicture = ({ cartridge: { spriteSet }, row: { slug } }) =>
+    spriteSet === 'home' ? files.has(`home/${slug}.avif`) : sets.get(spriteSet)?.frames[slug]
+  checks.none('no picture', without(hasPicture))
+  checks.none('no cry', without(({ cartridge, row }) => files.has(`cries/${cartridge.cry}/${row.id}.mp3`)))
+}
 
-  // In the order of the search: name of the place → file or nothing.
-  const PICTURES = {
-    'set of the game': (cartridge, row) => inSet(cartridge.spriteSet, row),
-    'black-white': (_, row) => inSet('black-white', row),
-    home: (_, row) => inFolder('home', row),
-    art: (_, row) => inFolder('art', row),
+/** The atlases are those that sets/ names, they have the size that it tells, and every frame is inside its atlas. */
+async function checkSheets(checks, files, sets) {
+  const sheets = [...sets.values()].flatMap((set) => set.files)
+  const onDisk = [...files].filter((file) => file.startsWith('atlas/'))
+  checks.same('atlases and their names in sets/', onDisk, sheets.map(([name]) => name))
+
+  const resized = []
+  for (const [name, width, height] of sheets.filter(([name]) => files.has(name))) {
+    const image = await sharp(path.join(OUT_MEDIA, name)).metadata()
+    if (image.width !== width || image.height !== height) resized.push(`${name} is ${image.width}×${image.height}`)
   }
-  const CRIES = {
-    legacy: (cartridge, row) => (cartridge.cry === 'legacy' ? cry('legacy', row) : null),
-    latest: (_, row) => cry('latest', row),
-  }
-  const find = (places, cartridge, row) => {
-    for (const [owner, suffix] of [[row, ''], [out.defaultOf.get(row.species), ' of the default form']]) {
-      for (const [place, fileOf] of Object.entries(places)) {
-        const file = fileOf(cartridge, owner)
-        if (file) return { file, place: place + suffix }
-      }
+  checks.none('an atlas of another size than in sets/', resized)
+
+  const outside = [...sets].flatMap(([name, set]) => {
+    const isInside = ([sheet, x, y, w, h]) => {
+      const [, width, height] = set.files[sheet] ?? []
+      return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height
     }
-    return { place: 'nowhere' }
-  }
-
-  const pairs = out.meta.cartridges.flatMap((cartridge) => out.rowsOf(cartridge).map((row) => ({ cartridge, row })))
-  const search = (kind, places) => {
-    const found = pairs.map(({ cartridge, row }) => {
-      return { cartridge: cartridge.slug, slug: row.slug, ...find(places, cartridge, row) }
-    })
-    const name = ({ slug, cartridge, file }) => `${slug} (${cartridge})${file ? `: ${file}` : ''}`
-    checks.none(`no ${kind}`, found.filter(({ file }) => !file).map(name))
-    checks.none(`the file of a ${kind} is missing`, found.filter(({ file }) => file && !files.has(file)).map(name))
-    return Map.groupBy(found, ({ place }) => place)
-  }
-  return { pairs: pairs.length, pictures: search('picture', PICTURES), cries: search('cry', CRIES) }
+    const wrong = Object.entries(set.frames).filter(([, frame]) => !isInside(frame))
+    return wrong.map(([slug]) => `${slug} (${name})`)
+  })
+  checks.none('a frame outside its atlas', outside)
 }
 
 // --- budgets ---

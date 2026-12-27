@@ -17,13 +17,12 @@ const FOLDERS = {
   legacy: [...ONLY_SOUND, '-c:a', 'libmp3lame', '-ac', '1', '-b:a', '16k', '-ar', '11025'],
 }
 
-/** Returns `files` (path in the media tree → Buffer) and `missing` ({latest, legacy}: pokemon ids without a cry). */
+/** Path in the media tree → Buffer. */
 export async function buildCries({ criesDir, ffmpeg }) {
   const ids = (await loadCsv('pokemon')).rows.map(({ id }) => id)
   const expected = new Set(ids.map((id) => `${id}.ogg`))
   const encoder = (await run(ffmpeg, ['-version'])).stdout
   const files = new Map()
-  const missing = {}
   for (const [folder, args] of Object.entries(FOLDERS)) {
     const dir = path.join(criesDir, folder)
     const names = new Set((await fs.readdir(dir)).filter((name) => name.endsWith('.ogg')).sort())
@@ -35,13 +34,12 @@ export async function buildCries({ criesDir, ffmpeg }) {
       return { id, ...(await cachedEncode(source, { args, encoder }, () => encodeMp3(ffmpeg, file, args))) }
     })
     for (const { id, data } of cries) files.set(`cries/${folder}/${id}.mp3`, data)
-    missing[folder] = ids.filter((id) => !names.has(`${id}.ogg`))
 
     const megabytes = cries.reduce((sum, { data }) => sum + data.length, 0) / 1e6
     log(`  cries ${folder}: ${cries.length} files, ${megabytes.toFixed(1)} MB, encoded ${cries.filter((c) => !c.cached).length}`)
-    log(`  cries ${folder}: no cry for ${missing[folder].length} pokemon; ignored files: ${ignored.join(', ') || 'none'}`)
+    log(`  cries ${folder}: no cry for ${ids.length - found.length} pokemon; ignored files: ${ignored.join(', ') || 'none'}`)
   }
-  return { files, missing }
+  return files
 }
 
 /**

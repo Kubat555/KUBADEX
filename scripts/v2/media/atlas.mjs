@@ -1,8 +1,10 @@
-// Sprite atlases: the front and shiny sprites of every sprite set, up to 100 frames per image.
+// Sprite atlases: the front and shiny sprites of every sprite set, up to 100 frames per image, and sets/<name>.json, which
+// tells where each sprite is.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { sha8 } from '../lib/hash.mjs'
 import { log } from '../lib/log.mjs'
+import { OUT_DATA } from '../lib/paths.mjs'
 import { SPRITE_SETS } from '../sources.mjs'
 import { cachedEncode, mapParallel, sharp } from './encode.mjs'
 import { findSprites } from './slugs.mjs'
@@ -34,35 +36,62 @@ const PARAMS = {
 }
 
 /**
- * Returns `files` (path in the media tree → Buffer) and `sets`, the section of the manifest:
- * `{set: {box, files, frames, shiny?}}`. `box` is the largest frame width and height of the set, `files` are paths in
- * the media tree, `frames` and `shiny` are `{slug: [index in files, x, y, w, h]}`.
+ * Path in the media tree → content: the atlases, and for each set `sets/<set>.json` and `sets/<set>-shiny.json`,
+ * `{ box, files, frames }`. `box` is the largest frame width and height of the set, front and shiny together; `files` are
+ * `[path in the media tree, width, height]`; `frames` is `{ slug: [index in files, x, y, w, h] }`.
+ *
+ * The names in sets/ have no hash: the site finds the current atlases through them, so no cache may keep them.
  */
 export async function buildAtlases({ spritesDir }, slugs) {
   const files = new Map()
-  const sets = {}
   for (const [set, dirs] of Object.entries(SPRITE_SETS)) {
-    const front = await buildFrames(set, path.join(spritesDir, dirs.front), slugs, '')
-    const shiny = dirs.shiny && (await buildFrames(set, path.join(spritesDir, dirs.shiny), slugs, '-shiny'))
-    const atlases = [...front.atlases, ...(shiny?.atlases ?? [])]
-    for (const { name, data } of atlases) files.set(name, data)
-
-    const places = atlases.flatMap(({ layout }) => layout.places)
-    sets[set] = {
-      box: [Math.max(...places.map(([, , w]) => w)), Math.max(...places.map(([, , , h]) => h))],
-      files: atlases.map(({ name }) => name),
-      frames: indexFrames(front.atlases, 0),
-      shiny: shiny && indexFrames(shiny.atlases, front.atlases.length),
+    // HOME serves 15 games with nine different dexes, so in any order the first screen of most of them would need several
+    // atlases of 270 KB. Its front sprites are single files instead, home/<slug>.avif (art.mjs), and the shiny ones go by
+    // number.
+    const isHome = set === 'home'
+    const ordered = isHome ? slugs : await inDexOrder(set, slugs)
+    const parts = []
+    for (const [side, dir] of Object.entries(dirs)) {
+      if (isHome && side === 'front') continue
+      const suffix = side === 'shiny' ? '-shiny' : ''
+      parts.push({ side, suffix, ...(await buildFrames(set, path.join(spritesDir, dir), ordered, suffix)) })
     }
 
-    const megabytes = atlases.reduce((sum, { data }) => sum + data.length, 0) / 1e6
-    const count = [`${front.count} front`, ...(shiny ? [`${shiny.count} shiny`] : [])].join(' + ')
-    const encoded = atlases.filter(({ cached }) => !cached).length
-    log(`  atlas ${set}: ${count} in ${atlases.length} files, ${megabytes.toFixed(2)} MB, encoded ${encoded}`)
-    const ignored = [...front.ignored, ...(shiny?.ignored ?? []).map((name) => `shiny/${name}`)]
+    const all = parts.flatMap(({ atlases }) => atlases)
+    const places = all.flatMap(({ layout }) => layout.places)
+    const box = [Math.max(...places.map(([, , w]) => w)), Math.max(...places.map(([, , , h]) => h))]
+    for (const { suffix, atlases } of parts) {
+      files.set(`sets/${set}${suffix}.json`, {
+        box,
+        files: atlases.map(({ name, layout }) => [name, layout.width, layout.height]),
+        frames: indexFrames(atlases),
+      })
+    }
+    for (const { name, data } of all) files.set(name, data)
+
+    const megabytes = all.reduce((sum, { data }) => sum + data.length, 0) / 1e6
+    const count = parts.map((part) => `${part.count} ${part.side}`).join(' + ')
+    const encoded = all.filter(({ cached }) => !cached).length
+    log(`  atlas ${set}: ${count} in ${all.length} files, ${megabytes.toFixed(2)} MB, encoded ${encoded}`)
+    const ignored = parts.flatMap(({ side, ignored }) => ignored.map((name) => (side === 'shiny' ? `shiny/${name}` : name)))
     if (ignored.length) log(`  atlas ${set}: ignored files: ${ignored.join(', ')}`)
   }
-  return { files, sets }
+  return files
+}
+
+/**
+ * The slugs in the order of the frames: first the default Pokémon of the regional dexes, dex by dex, of the games that show
+ * this set, then all others by number. The grid of a game lists its dex, so its first screen needs one or two atlases.
+ * Reads the output of the `data` phase.
+ */
+async function inDexOrder(set, slugs) {
+  const read = async (file) => JSON.parse(await fs.readFile(path.join(OUT_DATA, file), 'utf8'))
+  const { cartridges } = await read('meta.json')
+  const inDexes = []
+  for (const dex of new Set(cartridges.filter((game) => game.spriteSet === set).flatMap((game) => game.dexes))) {
+    for (const [species] of await read(`dex/${dex}.json`)) inDexes.push(slugs.defaultOf.get(species))
+  }
+  return { ...slugs, all: [...new Set([...inDexes, ...slugs.all])] }
 }
 
 /** The atlases of one sprite folder, `atlas/<set>/<n><suffix>.<hash8>.<ext>`; the frames keep the order of the slugs. */
@@ -92,9 +121,9 @@ async function buildFrames(set, dir, slugs, suffix) {
   }
 }
 
-function indexFrames(atlases, firstFile) {
+function indexFrames(atlases) {
   return Object.fromEntries(
-    atlases.flatMap(({ slugs, layout }, n) => slugs.map((slug, i) => [slug, [firstFile + n, ...layout.places[i]]])),
+    atlases.flatMap(({ slugs, layout }, n) => slugs.map((slug, i) => [slug, [n, ...layout.places[i]]])),
   )
 }
 

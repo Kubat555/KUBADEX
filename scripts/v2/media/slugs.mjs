@@ -8,14 +8,21 @@ import { loadCsv } from '../csv.mjs'
  * one slug, the pokemon's own: `unown`, not `unown-a`.
  *
  * `bySprite`: name of a sprite file without ".png" (`<pokemon_id>` or `<species_id>-<form_identifier>`) → slug.
+ *
+ * `speciesOf`: slug of a pokemon → species id; a cosmetic form is not in it. `defaultOf`: species id → slug of its default
+ * pokemon.
  */
 export async function loadMediaSlugs() {
   const pokemon = await loadCsv('pokemon')
   const all = new Set()
   const bySprite = new Map()
-  for (const { id, identifier } of pokemon.rows) {
+  const speciesOf = new Map()
+  const defaultOf = new Map()
+  for (const { id, identifier, species_id: species, is_default: isDefault } of pokemon.rows) {
     all.add(identifier)
     bySprite.set(String(id), identifier)
+    speciesOf.set(identifier, species)
+    if (isDefault) defaultOf.set(species, identifier)
   }
   for (const form of (await loadCsv('pokemon_forms')).rows) {
     const owner = pokemon.byId.get(form.pokemon_id)
@@ -26,7 +33,7 @@ export async function loadMediaSlugs() {
     const name = `${owner.species_id}-${form.form_identifier}`
     bySprite.set(name, bySprite.has(name) ? null : slug)
   }
-  return { all: [...all], bySprite }
+  return { all: [...all], bySprite, speciesOf, defaultOf }
 }
 
 // Files with a wrong picture in the pinned sources, left out as if they were not there.
@@ -37,8 +44,8 @@ const WRONG = [
 ]
 
 /**
- * The sprites of one folder: `files` (slug → path, in the order of `all`), `missing` (slugs without a file) and
- * `ignored` (file names that are not a slug: eggs, placeholders, beta sprites; and the WRONG files).
+ * The sprites of one folder: `files` (slug → path, in the order of `all`) and `ignored` (file names that are not a slug:
+ * eggs, placeholders, beta sprites; and the WRONG files).
  */
 export async function findSprites(dir, { all, bySprite }) {
   const names = (await fs.readdir(dir)).filter((name) => name.endsWith('.png')).sort()
@@ -55,7 +62,6 @@ export async function findSprites(dir, { all, bySprite }) {
   }
   return {
     files: new Map(all.filter((slug) => found.has(slug)).map((slug) => [slug, found.get(slug)])),
-    missing: all.filter((slug) => !found.has(slug)),
     ignored,
   }
 }
