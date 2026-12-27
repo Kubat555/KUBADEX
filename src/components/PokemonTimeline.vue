@@ -257,8 +257,8 @@ const places = computed(() => {
           <GameSprite v-if="places[i]" :set="stop.spriteSet" :slug="stop.row.slug" v-bind="places[i]" class="pointer-events-none items-center!" />
         </span>
         <div class="flex min-w-0 flex-col gap-1.75 pt-0.5">
-          <div class="@container">
-            <h3 class="flex flex-wrap items-baseline gap-x-2.5">
+          <div class="flex gap-2">
+            <h3 class="@container flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5">
               <!-- the link is as large as the whole stop -->
               <component
                 :is="stop.isHere ? 'span' : 'RouterLink'"
@@ -271,6 +271,8 @@ const places = computed(() => {
                 {{ stop.isHere ? t('pokemon.time.hereYear', { year: stop.year }) : stop.year }}
               </span>
             </h3>
+            <!-- on a phone nothing else tells that the stop can be pressed -->
+            <Icon v-if="!stop.isHere" name="chevron-down" class="more" />
           </div>
           <ul class="flex flex-col gap-1.25 text-[0.96875rem] leading-[1.35]">
             <li v-for="text in stop.sentences" :key="text" class="flex gap-2.5">
@@ -289,5 +291,7 @@ const places = computed(() => {
 .stop { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 1.125rem; }
 .stop:last-child { padding-bottom: 0; }
 @media (width >= 40rem) { .stop { padding-bottom: 1.5rem; } }
+.more { margin-top: 0.3125rem; rotate: -90deg; } /* in the middle of the capitals of the name */
+@media (width >= 40rem) { .more { display: none; } }
 .stop:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
 </style>
