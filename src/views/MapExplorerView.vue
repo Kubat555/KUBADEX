@@ -6,7 +6,7 @@ import porygon2 from '../assets/shell/porygon2.webp'
 import snorlax from '../assets/shell/snorlax.webp'
 import { loadLocations, loadRows } from '../lib/api'
 import { cartridge } from '../lib/cartridges'
-import { atPlace, locationsOf, placeByLocation } from '../lib/encounters'
+import { REPEATABLE_METHODS, atPlace, locationsOf, placeByLocation } from '../lib/encounters'
 import { wayAt } from '../lib/encounterWays'
 import { dexList, eraRows } from '../lib/gameDex'
 import { prefersLessMotion } from '../lib/motion'
@@ -97,15 +97,26 @@ watch(otherRegion, (r) => {
 }, { flush: 'post' })
 
 const isPhone = useIsPhone()
+const regionMap = useTemplateRef('regionMap')
 const placeSection = useTemplateRef('placeSection')
+const scrollBehavior = () => (prefersLessMotion() ? 'instant' : 'smooth')
+const LIST_HEAD = 200 // px of the list that must be on the screen: its title and the first of the tiles
 
-// A click, not typing: the place goes to the URL at once, so Back from one of its Pokémon finds it selected. On a phone the
-// list is below the screen, so the page goes there: otherwise a tap would seem to do nothing.
+// A click, not typing: the place goes to the URL at once, so Back from one of its Pokémon finds it selected. Where the list is
+// below the screen the page goes there: otherwise a tap would seem to do nothing. Not for the keyboard: its focus is still on
+// the map, and the next Tab would throw the page back.
 async function pickPlace(slug) {
   set({ place: slug }, { immediate: true })
-  if (!isPhone.value) return
   await nextTick()
-  placeSection.value?.scrollIntoView({ behavior: prefersLessMotion() ? 'instant' : 'smooth' })
+  const isBelow = placeSection.value?.getBoundingClientRect().top > window.innerHeight - LIST_HEAD
+  if (isBelow && !document.activeElement?.matches(':focus-visible')) placeSection.value.scrollIntoView({ behavior: scrollBehavior() })
+}
+
+/** The chosen place, on the map or beside its legend, in the middle of the screen again. */
+function backToMap() {
+  const place = regionMap.value.$el.querySelector('[aria-pressed=true]')
+  place.focus({ preventScroll: true })
+  place.scrollIntoView({ behavior: scrollBehavior(), block: 'center', inline: 'center' })
 }
 
 const offMap = computed(() => (loaded.value
@@ -214,6 +225,8 @@ const listRows = computed(() => {
 })
 
 const isTrade = (method) => method === 'npc-trade'
+/** Once per save file, and then for sure: gifts, eggs, static Pokémon. A roaming one has a chance. */
+const isOnce = (method) => !REPEATABLE_METHODS.includes(method) && !method.startsWith('roaming')
 
 /** How large the tiles of a group are: `look`, and for each one how many stand in its line. */
 function tilesOf({ method, mons, isBig }, columns, capacity) {
@@ -231,9 +244,16 @@ const basis = (length) => `calc((100% - ${(length - 1) * gap.value}px) / ${lengt
 
 // "Wild on Route 119", but "Wild in Fiery Path": that is a cave
 const isOn = ({ kind, label }) => !['cave', 'forest'].includes(kind) && /\b(Route|Road|Path|Pass|Bridge|Islands?|Beach|Brink|Rock)\b/.test(label)
+const NOT_WILD = ['gift', 'gift-egg', 'npc-trade']
+/** Whether a Pokémon lives here in any version of the region; so it is for nearly every place while the encounters load. */
+const isWild = computed(() => !loaded.value || regionGames.value.some((version) => (
+  atPlace(files.value[version], locationsOf(selected.value)).some(({ method }) => !NOT_WILD.includes(method)))))
 const wildKey = computed(() => (isOn(selected.value) ? 'map.wildOn' : 'map.wildIn'))
-const wildSizes = computed(() => {
+/** "Wild on Route 119"; only the name for a town with gifts and trades, and for the Pokémon that roam the region */
+const isNameOnly = computed(() => !selected.value.kind || !isWild.value)
+const titleSizes = computed(() => {
   const { label } = selected.value
+  if (isNameOnly.value) return { '--line': lineEm(label), '--label': lineEm(label) }
   return { '--line': lineEm(t(wildKey.value, { place: label })), '--label': Math.max(lineEm(t(wildKey.value, { place: '' })), lineEm(label)) }
 })
 </script>
@@ -250,9 +270,9 @@ const wildSizes = computed(() => {
       <template #side><GameCovers :game="game" /></template>
     </Band>
 
-    <div class="wrap pb-10 sm:pt-6.5 sm:pb-18">
+    <div class="map-page wrap pb-10 sm:pb-18">
       <div ref="content" />
-      <RegionMap :map="maps[region]" :selected="selected?.slug" :sprite-set="spriteSet" @select="pickPlace($event.slug)">
+      <RegionMap ref="regionMap" :map="maps[region]" :selected="selected?.slug" :sprite-set="spriteSet" @select="pickPlace($event.slug)">
         <template #head="{ width: seaWidth, isWide }">
           <div
             v-if="seaWidth"
@@ -260,11 +280,11 @@ const wildSizes = computed(() => {
             :class="isWide ? 'min-h-32.25 items-end gap-6.5 pt-8 pr-3.5 pl-6' : 'flex-col gap-2 px-4 pt-6'"
           >
             <h2
-              class="flex shrink-0 items-end font-display leading-[0.78] whitespace-nowrap"
+              class="pointer-events-none flex shrink-0 items-end font-display leading-[0.78] whitespace-nowrap"
               :class="[selected ? 'text-accent' : 'text-white', { 'min-h-24.25': isWide }]"
               :style="{ fontSize: `${nameSize(seaWidth, isWide)}px` }"
             >{{ headName }}</h2>
-            <p v-if="!selected" class="max-w-110 text-base leading-[1.45] font-medium text-pretty sm:text-[1.1875rem]" :class="{ '-mb-1.5': isWide }">{{ t('map.selectHint') }}</p>
+            <p v-if="!selected" class="text-base leading-[1.45] font-medium text-pretty sm:text-[1.1875rem]" :class="{ '-mb-1.5': isWide }">{{ t('map.selectHint') }}</p>
             <template v-else-if="placeRows.length">
               <div
                 v-for="line in [lineUp(seaWidth, isWide)]"
@@ -281,6 +301,8 @@ const wildSizes = computed(() => {
                 <span v-if="line.more" class="self-center font-display text-[2.125rem]">+{{ line.more }}</span>
               </div>
             </template>
+            <!-- the room of the sprites while they load, so that the map does not jump -->
+            <div v-else-if="!isWide && !loaded && !failed" class="h-29" />
           </div>
         </template>
 
@@ -307,22 +329,25 @@ const wildSizes = computed(() => {
       <section v-if="selected" ref="placeSection" class="mt-10 flex scroll-mt-5 flex-col gap-6.5 sm:mt-14 sm:gap-8.5">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <!-- the switch goes below a name that would get too small beside it -->
-          <div class="wild @container min-w-0 grow" :style="wildSizes">
+          <div class="wild @container min-w-0 grow" :style="titleSizes">
             <h2 class="font-display leading-[0.8]">
-              <template v-if="!selected.kind">{{ selected.label }}</template>
+              <template v-if="isNameOnly">{{ selected.label }}</template>
               <i18n-t v-else :keypath="wildKey" tag="span" scope="global">
                 <template #place><span class="whitespace-nowrap max-sm:block">{{ selected.label }}</span></template>
               </i18n-t>
             </h2>
           </div>
-          <Segmented
-            v-if="versions.length"
-            v-model="version"
-            :options="versions"
-            :label="t('map.versionLabel')"
-            class="map-versions"
-          />
-          <Skeleton v-else-if="!loaded && !failed" :w="300" :h="52" :rounded="8" />
+          <div class="place-tools">
+            <Btn class="to-map" @click="backToMap"><Icon name="map" :size="20" />{{ t('map.back') }}</Btn>
+            <Segmented
+              v-if="versions.length"
+              v-model="version"
+              :options="versions"
+              :label="t('map.versionLabel')"
+              class="map-versions"
+            />
+            <Skeleton v-else-if="!loaded && !failed" :w="300" :h="52" :rounded="8" />
+          </div>
         </div>
 
         <div v-if="failed" class="on-panel rounded-[10px]">
@@ -368,6 +393,7 @@ const wildSizes = computed(() => {
                     :mon="mon"
                     :look="group.look"
                     :spare="group.spare"
+                    :no-chance="isOnce(group.method)"
                     :name-only="isTrade(group.method)"
                   />
                 </li>
@@ -390,6 +416,14 @@ const wildSizes = computed(() => {
   @media (width >= 80rem) { top: -1.25rem; right: 29.75rem; width: 23.25rem; }
   @media (width >= 90rem) { top: -2.25rem; right: 30.75rem; width: 25.25rem; }
 }
+
+/* the sea touches the band as long as both are as wide as the window, see RegionMap */
+@media (width >= 856px) { .map-page { padding-top: 1.625rem; } }
+
+/* The way back: above the name on a phone, on wider screens with the versions, beside the name or below it. */
+.place-tools { display: contents; }
+.to-map { order: -1; }
+@media (width >= 40rem) { .place-tools { display: flex; flex-wrap: wrap; gap: 0.875rem; } }
 
 /* three versions in one line of a phone */
 @media (width < 40rem) { .map-versions button { padding-inline: 0.75rem; font-size: 0.9375rem; } }
