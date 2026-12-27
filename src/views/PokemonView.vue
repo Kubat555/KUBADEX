@@ -1,6 +1,6 @@
 <script setup>
-import { reactive, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { reactive, ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   artUrl, gameCryUrl, loadAbilityEffects, loadAbilityNames, loadDex, loadEntry, loadFrames, loadLocations, loadMoves,
@@ -69,6 +69,27 @@ function regionalOf(species, list) {
   }
 }
 
+// --- Back and Forward between two pages of this kind ---
+// The router returns to the saved place at once, while the page before is still on screen. The page that takes its place is
+// longer or shorter, and the browser then keeps what is in view and not the number, so load() sets the place again.
+const placesLeft = new Map() // position in the history → scrollY; history.state has only that of the entries left by a link
+let entry = history.state?.position
+let isReturn = false // the navigation that load() is called for
+onBeforeRouteUpdate((to, from) => {
+  placesLeft.set(entry, window.scrollY)
+  // On Back and Forward the browser is already at the other entry, a link has not made its own yet. Another form keeps the
+  // place where the visitor is, as in the router.
+  isReturn = history.state?.position !== entry && to.path !== from.path
+})
+watch(() => route.fullPath, () => { entry = history.state?.position }, { flush: 'sync' })
+
+/** The place of the page that the visitor returns to; undefined on every other way. */
+function placeToReturn() {
+  if (!isReturn) return undefined
+  isReturn = false
+  return placesLeft.get(history.state?.position) ?? history.state?.scroll?.top
+}
+
 // What the address names: { row }, { notInGame: row }, null = no such Pokémon; undefined until the rows are loaded.
 const found = computed(() => (rows.value ? pickRow(rows.value, props.game, props.slug, props.form) : undefined))
 
@@ -76,6 +97,7 @@ async function load({ retry = false } = {}) {
   const request = ++lastRequest
   const isLatest = () => request === lastRequest
   const { game } = props
+  const top = placeToReturn()
   loading.value = true
   if (!retry) failed.value = false // a retry keeps the error screen (its button busy) until the answer comes
   preloadArt()
@@ -90,6 +112,9 @@ async function load({ retry = false } = {}) {
     page.value = next
     failed.value = false
     if (row && rulesetOf(game).abilities) loadEffects()
+    if (top === undefined) return
+    await nextTick()
+    if (isLatest()) window.scrollTo(0, top)
   } catch {
     if (isLatest()) failed.value = true
   } finally {
@@ -262,6 +287,7 @@ const siblings = computed(() => [
 // nor behind an open dialog
 function onArrows(e) {
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.defaultPrevented || e.isComposing) return
+  if (document.querySelector('dialog[open]')) return
   const el = document.activeElement
   if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
   const to = e.key === 'ArrowLeft' ? prev.value : e.key === 'ArrowRight' ? next.value : null
@@ -287,7 +313,6 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 </script>
 
 <template>
-  if (document.querySelector('dialog[open]')) return
   <NotFoundView v-if="found === null" />
 
   <!-- the species exists, but not in this game: its shadow -->
