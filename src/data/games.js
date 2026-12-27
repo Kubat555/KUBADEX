@@ -15,7 +15,7 @@ export const VERSION_GROUPS = {
   'firered-leafgreen': { label: 'FireRed / LeafGreen' },
 }
 
-// Encounter method -> pixel icon name for <Icon :name>. A method without an entry shows no icon.
+// Encounter method -> icon name for <Icon :name>. A method without an entry shows no icon.
 export const METHOD_ICON_NAMES = {
   walk: 'grass',
   surf: 'wave',

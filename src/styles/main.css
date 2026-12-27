@@ -1,66 +1,46 @@
 @import "tailwindcss";
 @import "./games.css";
 
+/* The colours that are the same in every game. Those of a game are below. */
 @theme static {
-  --font-display: "Tiny5", ui-monospace, monospace;
+  --font-display: "Sofia Sans Extra Condensed", "Sofia Fallback", "Sofia Fallback Wide", "Onest Variable", sans-serif;
   --font-body: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: #0a0e1a;
-  --color-panel: #111729;
-  --color-panel2: #182138;
-  --color-line: #233052;
-  --color-line2: #2e3f6b;
-  --color-ink: #e9eefc;
-  --color-muted: #8d99bd;
-  --color-dim: #7e88a8; /* text: >= 4.5:1 on bg (5.48) and panel2 (4.55) */
-  --color-faint: #5b678c; /* decoration and dividers ONLY, never text */
+  --color-accent: #ffd23e; /* what is chosen, and the one main action of a page; never for anything else */
+  --color-on-light: #11151c; /* text on yellow and on white */
+  --color-bad: #ff9a7a; /* text on ground and panel, with a word next to it */
+  --color-good: #8fd0ff;
 
-  /* two surface levels instead of panel/60 and panel/70 */
-  --color-surface-1: #0f1425;
-  --color-surface-2: #182138;
-  --color-line-strong: #576386; /* control borders, 3:1 */
+  /* Types: only a fill with white text (at least 4.7:1) or a small square next to the name, never the colour of a text. */
+  --color-type-normal: #6b6f78;
+  --color-type-fire: #c94a0c;
+  --color-type-water: #1f68c0;
+  --color-type-electric: #8a6a00;
+  --color-type-grass: #2f7d32;
+  --color-type-ice: #22707f;
+  --color-type-fighting: #b02a4c;
+  --color-type-poison: #7d3f98;
+  --color-type-ground: #96571c;
+  --color-type-flying: #4f63b8;
+  --color-type-psychic: #b8366b;
+  --color-type-bug: #5c7410;
+  --color-type-rock: #7a6420;
+  --color-type-ghost: #5b4a8c;
+  --color-type-dragon: #3a4fb8;
+  --color-type-dark: #564a40;
+  --color-type-steel: #4a6f80;
+  --color-type-fairy: #a8408f;
+  --color-type-unknown: #5f646d; /* "???", the type of Curse up to Generation IV */
 
-  /* semantics */
-  --color-bad: #e0564b;
-  --color-warn: #e8cf45;
-  --color-good: #7ac74c;
-  --color-immune: #58c7f3;
-
-  /* move damage classes */
-  --color-phys: #e8845a;
-  --color-spec: #6d96d8;
-  --color-status: #9aa3bd;
-
-  --color-dex: #e3350d;
-  --color-dexglow: #ff5c33;
-  --color-lens: #58c7f3;
-
-  --color-type-normal: #9099a1;
-  --color-type-fire: #ff9c54;
-  --color-type-water: #4d90d5;
-  --color-type-electric: #f3d23b;
-  --color-type-grass: #63bb5b;
-  --color-type-ice: #74cec0;
-  --color-type-fighting: #ce4069;
-  --color-type-poison: #ab6ac8;
-  --color-type-ground: #d97746;
-  --color-type-flying: #8fa8dd;
-  --color-type-psychic: #f97176;
-  --color-type-bug: #90c12c;
-  --color-type-rock: #c7b78b;
-  --color-type-ghost: #5269ac;
-  --color-type-dragon: #0a6dc4;
-  --color-type-dark: #6e6486;
-  --color-type-steel: #5a8ea1;
-  --color-type-fairy: #ec8fe6;
-  /* text variants for types whose fill is < 4.5:1 on the dark background */
-  --color-type-ghost-ink: #7689bd;
-  --color-type-dragon-ink: #408dd1;
-  --color-type-dark-ink: #8c859f;
-  --color-type-fighting-ink: #d76284;
-  --color-type-poison-ink: #b174cc;
-  --color-type-steel-ink: #6495a7;
-  --color-type-water-ink: #5192d6;
+  /* old names for the pages that are not redone yet; they go with the last of them */
+  --color-ink: #ffffff;
+  --color-dex: #ffd23e;
+  --color-dexglow: #ffd23e;
+  --color-warn: #ffd23e;
+  --color-lens: #8fd0ff;
+  --color-immune: #8fd0ff;
+  --color-spec: #8fd0ff;
+  --color-phys: #ff9a7a;
 
   /* motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -91,78 +71,204 @@
   }
 }
 
-/* The colours of a game, values in games.css: `game` for lines, borders and fills, `game-ink` for text, `game-on` for text on
-   a `game` fill, `game-tint` for the background of a cover, `game-shell` for the label of a cartridge. Red says "selected",
-   these say which game it is, always next to its name. They are those of the nearest element with `data-game`, which needs
-   `inline`: without it every class would use the variable of <html>. For the same reason use var(--game) in styles, never
-   var(--color-game). */
-@theme inline {
-  --color-game: var(--game);
-  --color-game-ink: var(--game-ink);
-  --color-game-on: var(--game-on);
-  --color-game-tint: var(--game-tint);
-  --color-game-shell: var(--game-shell);
+/* The seven colours of a game, values in games.css: `ground` the page, `panel` on it, `line` quiet lines, empty tracks and
+   controls on a panel, `field` and `stripe` the band, `bar` a filled bar, `soft` quiet text. And `control`: the fill of
+   whatever can be pressed, right on every surface (the `on-*` utilities below set it).
+   They are those of the nearest element with `data-game`. That needs `inline`: without it every class would use the variable
+   of <html>. For the same reason write var(--panel) in styles, never var(--color-panel).
+   On `field`, on stripes and on the colour of a type a text is white: `soft`, `bad` and `good` cannot be read there. */
+@theme inline static {
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-stripe: var(--stripe);
+  --color-bar: var(--bar);
+  --color-soft: var(--soft);
+  --color-control: var(--control);
+
+  /* old names for the pages that are not redone yet; they go with the last of them */
+  --color-bg: var(--ground);
+  --color-surface-1: var(--panel);
+  --color-surface-2: var(--line);
+  --color-panel2: var(--line);
+  --color-line2: var(--line);
+  --color-line-strong: var(--line);
+  --color-muted: var(--soft);
+  --color-dim: var(--soft);
+  --color-faint: var(--soft);
+  --color-status: var(--soft);
+  --color-game: var(--field);
+  --color-game-ink: var(--soft);
+  --color-game-on: #ffffff;
+  --color-game-tint: var(--panel);
+  --color-game-shell: var(--field);
 }
 
-/* Tiny5, the pixel display font: woff2 only, one file per script. The unicode-range values are fontsource's
-   (@fontsource/tiny5/unicode.json), so a file is downloaded only when display text uses its script: an English
-   page never fetches the Cyrillic one. */
+/* Sofia Sans Extra Condensed 900: titles, names and big numbers. One file per script, the unicode-range values are
+   fontsource's (unicode.json of the package), so an English page never fetches the Cyrillic one. index.html preloads the
+   Latin one. Neither this font nor Onest has ♀ and ♂: a font of the system draws them. */
 @font-face {
-  font-family: "Tiny5";
+  font-family: "Sofia Sans Extra Condensed";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 900;
   font-display: swap;
-  src: url("@fontsource/tiny5/files/tiny5-latin-400-normal.woff2") format("woff2");
+  src: url("@fontsource/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-900-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Tiny5";
+  font-family: "Sofia Sans Extra Condensed";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 900;
   font-display: swap;
-  src: url("@fontsource/tiny5/files/tiny5-cyrillic-400-normal.woff2") format("woff2");
+  src: url("@fontsource/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-cyrillic-900-normal.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
-
-html {
-  background: var(--color-bg);
-  color-scheme: dark;
+/* Until it is there: Arial Narrow or Arial with its width and height, so nothing jumps. */
+@font-face {
+  font-family: "Sofia Fallback";
+  font-weight: 900;
+  src: local("Arial Narrow Bold"), local("ArialNarrow-Bold");
+  size-adjust: 77.8%;
+  ascent-override: 115.7%;
+  descent-override: 38.6%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "Sofia Fallback Wide";
+  font-weight: 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 63.8%;
+  ascent-override: 141.1%;
+  descent-override: 47%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-024F, U+2010-2027;
 }
 
-body {
-  font-family: var(--font-body);
-  color: var(--color-ink);
-  background:
-    radial-gradient(1100px 500px at 80% -10%, rgba(227, 53, 13, 0.08), transparent 60%),
-    radial-gradient(900px 600px at -10% 20%, rgba(88, 199, 243, 0.06), transparent 55%),
-    var(--color-bg);
-  min-height: 100vh;
-}
+/* in a layer: outside of one these rules would beat every utility */
+@layer base {
+  :root {
+    --header: 4.5rem; /* the height of the header; sticky things stand under it */
+    --tabbar: 4rem; /* of the bottom bar on a phone, without the inset of the home indicator */
+    --ring: #fff; /* the focus frame; `on-accent` makes it dark */
+  }
+  /* on every game anew: on :root alone they would keep the colours of the page's game */
+  :root, [data-game] {
+    --control: var(--panel);
+    --badge-ring: transparent;
+    --game: var(--field); /* old names, see above */
+    --game-shell: var(--field);
+  }
 
-/* faint device grid over the whole app */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(141, 153, 189, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(141, 153, 189, 0.045) 1px, transparent 1px);
-  background-size: 36px 36px;
-  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, black 30%, transparent 95%);
-  z-index: 0;
-}
+  html, body { background: var(--ground); }
+  html { color-scheme: dark; }
+  body {
+    font-family: var(--font-body);
+    color: #fff;
+    min-height: 100vh;
+  }
 
-#app { position: relative; z-index: 1; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+}
 
 .pixelated { image-rendering: pixelated; }
 
-.scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--color-line2) transparent; }
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
-::selection { background: rgba(227, 53, 13, 0.5); }
+::selection { background: var(--color-accent); color: var(--color-on-light); }
 
-/* section headings: quiet caps label; the red accent is kept for active/selected state and actions */
+/* --- Surfaces ---
+   Each paints its background and tells what lies on it: the colour of the text, of the focus frame, the fill of a control and
+   the dark frame of a type plate, which would be lost on a surface of its own colour. They can lie on each other. */
+@utility on-field {
+  --control: rgb(0 0 0 / 0.28);
+  --badge-ring: rgb(0 0 0 / 0.28);
+  --ring: #fff;
+  background: var(--field);
+  color: #fff;
+}
+@utility on-stripes {
+  --control: rgb(0 0 0 / 0.28);
+  --badge-ring: rgb(0 0 0 / 0.28);
+  --ring: #fff;
+  background: repeating-linear-gradient(115deg, var(--field) 0 130px, var(--stripe) 130px 260px);
+  color: #fff;
+}
+/* the colour of a type: style="--tile: var(--color-type-fire)" */
+@utility on-tile {
+  --control: rgb(0 0 0 / 0.28);
+  --badge-ring: rgb(0 0 0 / 0.28);
+  --ring: #fff;
+  background: var(--tile);
+  color: #fff;
+}
+@utility on-panel {
+  --control: var(--line);
+  --badge-ring: transparent;
+  --ring: #fff;
+  background: var(--panel);
+  color: #fff;
+}
+/* yellow; the text of a control on it is white */
+@utility on-accent {
+  --control: var(--color-on-light);
+  --badge-ring: transparent;
+  --ring: var(--color-on-light);
+  background: var(--color-accent);
+  color: var(--color-on-light);
+  /* its own frame lies outside of it, on whatever is around */
+  &:focus-visible { outline-color: #fff; }
+}
+
+/* the side margins of a page; a band is as wide as the window and has a `wrap` in it */
+@utility wrap {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @variant md { padding-inline: 1.5rem; }
+  @variant lg { padding-inline: 2rem; }
+  @variant xl { padding-inline: 4rem; }
+}
+
+/* titles, names, big numbers. Capitals only like this: the text itself stays "Charizard" */
+@utility font-display {
+  font-weight: 900;
+  line-height: 0.9;
+  text-transform: uppercase;
+  font-synthesis: none;
+}
+
+/* A title that never sticks out: `--max` is its size, `--em` the width of its longest line in em from lib/titleSize.js.
+   The parent is an `@container` with a width of its own (not one that fits its content). */
+@utility title-fit {
+  font-size: min(var(--max), 100cqi / var(--em));
+}
+
+/* whatever can be pressed: lighter under the mouse, 1px down while pressed, faded when disabled */
+@utility press {
+  @media (hover: hover) {
+    &:hover:not(:disabled) { background-image: linear-gradient(rgb(255 255 255 / 0.08) 0 0); }
+  }
+  &:active:not(:disabled) { translate: 0 1px; }
+  &:disabled { opacity: 0.6; }
+}
+
+/* a tile that rises under the mouse; with less motion it stays where it is (at the end of this file) */
+@utility lift {
+  transition: translate var(--dur-2) ease-out;
+  @media (hover: hover) {
+    &:hover { translate: 0 -4px; }
+  }
+}
+
+/* added to the colour of the old panels: a control on one of them needs another fill, as `on-panel` gives it. It goes with
+   the old names */
+@utility bg-surface-1 { --control: var(--line); }
+
+/* old look of the section headings; it goes with the last page that has it */
 @utility eyebrow {
   font-family: var(--font-body);
   font-size: 12px;
@@ -170,24 +276,15 @@ body::before {
   line-height: 16px;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--color-muted);
+  color: var(--soft);
 }
 
-/* the pixel display font has one weight (400): never let the browser fake a bold of it.
-   Its letter-spacing is whole pixels only — none, tracking-[1px] or tracking-[2px]: the em-based
-   tracking-wide/wider/widest put its glyphs on half pixels and blur them */
-@utility font-display {
-  font-synthesis: none;
-}
-
-/* every number: Onest, tabular */
+/* numbers in a text or a table: Onest, all digits of one width */
 @utility num {
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-
-:focus-visible { outline: 2px solid var(--color-lens); outline-offset: 2px; }
 
 /* Reduced motion: the OS setting applies unless the user forced "full" in Settings;
    `data-motion="reduce"` forces it regardless of the OS. Same rule twice — a media query cannot be OR-ed with an attribute selector. */
@@ -200,6 +297,7 @@ body::before {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+  :root:not([data-motion="full"]) .lift { translate: none !important; }
   :root:not([data-motion="full"])::view-transition-group(*) { animation: none !important; }
 }
 :root[data-motion="reduce"] *,
@@ -210,4 +308,5 @@ body::before {
   transition-duration: 1ms !important;
   scroll-behavior: auto !important;
 }
+:root[data-motion="reduce"] .lift { translate: none !important; }
 :root[data-motion="reduce"]::view-transition-group(*) { animation: none !important; }

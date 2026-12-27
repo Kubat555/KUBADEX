@@ -70,13 +70,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 <template>
   <a
     href="#main"
-    class="skip-link rounded-lg border border-line-strong bg-surface-2 px-4 py-2.5 font-display text-base uppercase text-ink shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
+    class="skip-link rounded-lg bg-accent px-4 py-3 font-bold text-on-light"
     @click.prevent="skipToContent"
   >{{ t('nav.skip') }}</a>
 
-  <div class="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:pb-0">
+  <div class="flex min-h-screen flex-col pb-[calc(var(--tabbar)+env(safe-area-inset-bottom))] sm:pb-0">
     <AppHeader @search="paletteOpen = true" />
-    <main id="main" ref="mainEl" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+    <!-- As wide as the window: the side margins are those of the page (`wrap`), a band has none. At least one screen high, so
+         that the footer does not show up and move away while a page loads. -->
+    <main id="main" ref="mainEl" tabindex="-1" class="min-h-svh w-full flex-1">
       <RouterView v-slot="{ Component, route: shown }">
         <Transition name="page" mode="out-in" @enter="onPageEnter" @after-enter="onAfterEnter">
           <KeepAlive :include="CACHED_PAGES" :max="3">
@@ -85,10 +87,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
         </Transition>
       </RouterView>
     </main>
-    <footer class="border-t border-line px-4 py-5 text-center text-xs text-dim">
-      <i18n-t keypath="footer.text" tag="p" scope="global" class="mx-auto max-w-3xl text-pretty">
+    <footer class="text-sm leading-normal text-soft">
+      <i18n-t keypath="footer.text" tag="p" scope="global" class="wrap py-7 text-pretty sm:py-8">
         <template #source>
-          <a href="https://pokeapi.co" target="_blank" rel="noopener" class="text-muted underline decoration-line2 hover:text-ink">PokéAPI</a>
+          <a href="https://pokeapi.co" target="_blank" rel="noopener" class="text-white underline">PokéAPI</a>
         </template>
       </i18n-t>
     </footer>
@@ -111,8 +113,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 #main:focus { outline: none; }
 
 /* keyboard focus never lands under the fixed bottom bar (phone) or the sticky header (wider) */
-html { scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+html { scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
 @media (width >= 640px) {
-  html { scroll-padding-top: 4.5rem; scroll-padding-bottom: 0; }
+  html { scroll-padding-top: calc(var(--header) + 1rem); scroll-padding-bottom: 0; }
 }
 </style>

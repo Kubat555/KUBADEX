@@ -77,13 +77,13 @@ const cardStyle = computed(() => ({
     <Icon
       v-if="hasShinyLayer"
       name="sparkle"
-      class="pointer-events-none absolute top-9 right-3 text-type-electric opacity-0 transition-opacity duration-(--dur-2) group-hover:opacity-90"
+      class="pointer-events-none absolute top-9 right-3 text-accent opacity-0 transition-opacity duration-(--dur-2) group-hover:opacity-90"
     />
 
     <p class="-mx-2 truncate text-center font-display text-base leading-tight text-ink">{{ nameOf(pokemon) }}</p>
     <p v-if="hasSubline" class="-mx-2 h-4 truncate text-center text-xs text-muted">{{ sublineOf(pokemon) }}</p>
-    <!-- narrower badges on a 320px phone: ELECTRIC with FIGHTING is wider than its cards -->
-    <div class="mt-1.5 flex justify-center gap-1 max-[359px]:*:px-1 max-[359px]:*:tracking-normal">
+    <!-- low badges with letters of 11px, as cardHeight() counts them; narrower on a 320px phone -->
+    <div class="mt-1.5 flex justify-center gap-1 *:px-1.5 *:py-0.5 *:text-[11px] max-[359px]:*:px-1">
       <TypeBadge v-for="type in pokemon.types" :key="type" :type="type" size="sm" />
     </div>
   </RouterLink>

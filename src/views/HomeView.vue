@@ -19,7 +19,7 @@ const lastPokedex = useNavLinks().to.value.pokedex
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <div class="mb-6 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-4 lg:mb-8" :data-game="last?.slug ?? 'national'">
       <div class="flex flex-col justify-between gap-3">
         <div>

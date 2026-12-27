@@ -1,6 +1,6 @@
-// Single source for the damage-class look. `key` is the i18n key of the class name.
+// The damage classes of the moves. `key` is the i18n key of the name; a class has no colour, it is a word like any other.
 export const CLASS_STYLE = {
-  physical: { key: 'classes.physical', color: 'var(--color-phys)' },
-  special: { key: 'classes.special', color: 'var(--color-spec)' },
-  status: { key: 'classes.status', color: 'var(--color-status)' },
+  physical: { key: 'classes.physical' },
+  special: { key: 'classes.special' },
+  status: { key: 'classes.status' },
 }

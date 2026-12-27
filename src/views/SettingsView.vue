@@ -16,7 +16,7 @@ const motionOptions = computed(() => [
 </script>
 
 <template>
-  <div class="mx-auto max-w-2xl">
+  <div class="wrap max-w-2xl py-6">
     <PageHeader :title="t('nav.settings')">{{ t('settings.saved') }}</PageHeader>
 
     <div class="divide-y divide-line rounded-2xl border border-line bg-surface-1">

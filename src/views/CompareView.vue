@@ -82,7 +82,7 @@ const add = (id) => !ids.value.includes(id) && setIds([...ids.value, id])
 const remove = (id) => setIds(ids.value.filter((x) => x !== id))
 
 // one colour per contender slot, from the palette tokens
-const COLORS = ['var(--color-dexglow)', 'var(--color-lens)', 'var(--color-good)']
+const COLORS = ['var(--color-dexglow)', 'var(--color-lens)', 'var(--color-bad)']
 
 // --- radar chart ---
 const R = 80
@@ -103,7 +103,7 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="t('compare.title')" :accent="t('compare.accent')">
       {{ t('compare.subtitle') }}
       <div v-if="ids.length < 3" class="mt-3 max-w-72">
