@@ -25,7 +25,7 @@ const { t } = useI18n()
 // A tile: the scale of the sprite, px of the name and of the numbers, the least height, and where the words stand: `under` the
 // sprite, `beside` it in the middle of the tile, `after` it at the left, or name and numbers at the two `ends`.
 const tile = (scale, name, text, height, words = 'under') => ({ scale, name, text, height, words })
-/** `[columns, tiles]`; each of the `rows` is as wide as the card, `[]` = a tile and the number of its rows. */
+/** `{ columns, tiles }` of lines of tiles, each line as wide as the card. */
 const grid = (...rows) => {
   const columns = rows.map((row) => row.length).reduce((a, b) => (a % b === 0 ? a : a * b), 1)
   return { columns, tiles: rows.flatMap((row) => row.map((one) => ({ ...one, span: columns / row.length }))) }
@@ -34,23 +34,19 @@ const times = (n, one) => Array(n).fill(one)
 /** A large tile on the left, two small ones one under the other. */
 const oneAndTwo = (large, small) => ({ columns: 2, tiles: [{ ...large, rows: 2 }, small, small] })
 
-const PHONE = {
-  first: { 1: grid([tile(3, 42, 16, 196, 'beside')]), more: tile(2, 32, 15, 190) },
-  second: { 1: grid([tile(2, 46, 17, 128, 'beside')]), more: tile(2, 30, 14.5, 176) },
-  other: {},
-}
-// one, two or three of them side by side; 320px are too few for words beside a sprite in half of the width
-const NARROW = [null, tile(1, 30, 15, 76, 'beside'), tile(1, 25, 13.5, 116), tile(1, 21, 13, 112)]
-const SMALL_ON_PHONE = [null, tile(1, 30, 16, 76, 'ends'), tile(1, 25, 13.5, 76, 'after'), tile(1, 22, 14, 122)]
+// n small tiles side by side on a phone. 320px are too few for words beside a sprite in half of the width.
+const SMALL_ON_PHONE = { 1: tile(1, 30, 16, 76, 'ends'), 2: tile(1, 25, 13.5, 76, 'after'), 3: tile(1, 22, 14, 122) }
+const SMALL_ON_NARROW = { 1: tile(1, 30, 15, 76, 'beside'), 2: tile(1, 25, 13.5, 116), 3: tile(1, 21, 13, 112) }
 
+/** The first three cards show one or two large tiles and the others small below them; the rest has small ones only. */
 function onPhone(n, card, room) {
-  const { 1: alone, more } = PHONE[card === 'third' ? 'second' : card]
-  const [, wide, half, third] = room < 290 ? NARROW : SMALL_ON_PHONE
-  if (card === 'other' && n < 3) return grid(times(n, [wide, half][n - 1]))
-  if (n === 1) return card === 'first' && room < 290 ? grid([tile(3, 42, 16, 250)]) : alone
-  if (n === 2) return grid(times(2, more))
-  if (n === 3 && card === 'other') return grid(times(3, third))
-  return grid(times(2, card === 'other' ? half : more), times(n - 2, [wide, half, third][n - 3]))
+  const isNarrow = room < 290
+  const little = isNarrow ? SMALL_ON_NARROW : SMALL_ON_PHONE
+  if (card === 'other') return n < 4 ? grid(times(n, little[n])) : grid(times(2, little[2]), times(n - 2, little[n - 2]))
+  if (n === 1 && card === 'first') return grid([isNarrow ? tile(3, 42, 16, 250) : tile(3, 42, 16, 196, 'beside')])
+  if (n === 1) return alone.usual
+  const pair = times(2, card === 'first' ? tile(2, 32, 15, 190) : tile(2, 30, 14.5, 176))
+  return n === 2 ? grid(pair) : grid(pair, times(n - 2, little[n - 2]))
 }
 
 const alone = {
