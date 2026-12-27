@@ -7,8 +7,10 @@ import { cartridge } from '../lib/cartridges'
 import { evolutionCells } from '../lib/evolution'
 import { nameOf, sublineOf } from '../lib/names'
 import { pokemonPath } from '../lib/paths'
+import { wordEm } from '../lib/titleSize'
 import { dexNo } from '../lib/utils'
 import games from '../data/v2/games.json'
+import Icon from './ui/Icon.vue'
 
 const props = defineProps({
   node: { type: Object, required: true }, // of evolutionOf()
@@ -19,6 +21,30 @@ const props = defineProps({
 const { t, locale } = useI18n()
 
 const grid = computed(() => evolutionCells(props.node))
+// More than two ways on from one Pokémon: its stages become a fan of tiles, each with what it takes inside.
+const isFan = computed(() => grid.value.cols === 2 && grid.value.rows > 2)
+
+const COLUMNS = 12 // of the fan
+/** The place of a cell in numbers, for the styles below: they lay the same cells out in three ways. */
+const cells = computed(() => {
+  const { rows, cells: list } = grid.value
+  const lines = Math.ceil(rows / 4)
+  const perLine = Math.ceil(rows / lines)
+  const inLastLine = rows - perLine * (lines - 1)
+  return list.map((cell, i) => ({
+    ...cell,
+    place: {
+      '--line': cell.col * 2 - 1, // of the grid; the way to it is on the line before
+      '--way-line': cell.col * 2 - 2,
+      '--leaf': cell.row,
+      '--span': cell.span,
+      // of a tile of the fan: the last line is filled too, whatever is left for it
+      '--tile-span': COLUMNS / (i > perLine * (lines - 1) ? inLastLine : perLine),
+      '--tile-span-phone': i === rows && rows % 2 ? 2 : 1,
+      '--lines': lines,
+    },
+  }))
+})
 
 // --- the ways of evolutionOf() in words ---
 // The files with the names are asked for only when a way needs them. Until one is here, or if it does not load, the slug
@@ -69,33 +95,150 @@ function numberOf({ species }) {
 </script>
 
 <template>
-  <!-- the padding is the place of a lifted card and its glow -->
-  <div class="scrollbar-thin -mx-3.5 -mb-3.5 overflow-x-auto p-3.5">
-    <ul class="grid w-max items-center gap-x-1 gap-y-3" :style="{ gridTemplateColumns: `repeat(${grid.cols * 2 - 1}, 7rem)` }">
-      <li v-for="{ node: stage, col, row, span, how } in grid.cells" :key="stage.row.slug" class="contents">
-        <p
-          v-if="how.length"
-          class="flex flex-col items-center px-1 text-center text-xs leading-snug text-balance text-muted"
-          :style="{ gridColumn: col * 2 - 2, gridRow: `${row} / span ${span}` }"
-        >
-          {{ sentence(how) }}
-          <svg viewBox="0 0 40 10" class="mt-0.5 w-10 text-dim" aria-hidden="true">
-            <path d="M0 5h32m0 0-6-4m6 4-6 4" stroke="currentColor" stroke-width="1.5" fill="none" />
-          </svg>
-        </p>
+  <ul class="tree" :class="isFan ? 'fan' : 'line'" :style="{ '--ways': grid.cols - 1, '--leaves': grid.rows }">
+    <li v-for="{ node: stage, col, span, how, place } in cells" :key="stage.row.slug" class="contents">
+      <p v-if="how.length && !isFan" class="way" :style="place">
+        <Icon name="arrow-right" :size="24" class="max-sm:rotate-90" />
+        {{ sentence(how) }}
+      </p>
+      <div class="stage" :class="{ first: col === 1, tall: span > 1 }" :style="place">
         <RouterLink
           :to="pokemonPath(game, stage.row)"
           :aria-current="stage.row.species === species ? 'page' : null"
-          class="flex flex-col items-center gap-1 rounded-xl border p-2.5 transition-[translate,border-color] duration-(--dur-1) hover:-translate-y-0.5"
-          :class="stage.row.species === species ? 'border-dex bg-dex/10 shadow-[0_0_14px_rgba(227,53,13,0.25)]' : 'border-line bg-panel hover:border-line2'"
-          :style="{ gridColumn: col * 2 - 1, gridRow: `${row} / span ${span}` }"
+          class="card press lift"
+          :class="stage.row.species === species ? 'on-field' : 'on-panel'"
         >
-          <img :src="artUrl(stage.row.slug)" alt="" width="64" height="64" loading="lazy" decoding="async" class="size-16 object-contain" />
-          <span class="num text-[11px] text-dim">{{ numberOf(stage.row) }}</span>
-          <span class="w-full text-center text-xs leading-snug font-semibold text-balance break-words text-ink">{{ nameOf(stage.row) }}</span>
-          <span v-if="sublineOf(stage.row)" class="w-full text-center text-[11px] leading-snug text-balance text-muted">{{ sublineOf(stage.row) }}</span>
+          <p v-if="isFan && how.length" class="w-full text-[0.9375rem] wrap-anywhere leading-snug font-semibold text-balance">{{ sentence(how) }}</p>
+          <img :src="artUrl(stage.row.slug)" alt="" width="130" height="130" loading="lazy" decoding="async" class="art" />
+          <span class="text">
+            <span class="title-fit block font-display" :style="{ '--em': wordEm(nameOf(stage.row)) }">{{ nameOf(stage.row) }}</span>
+            <span v-if="sublineOf(stage.row)" class="mt-1.5 block text-[0.9375rem] leading-snug font-semibold text-balance">{{ sublineOf(stage.row) }}</span>
+            <span class="mt-1.5 block text-[min(0.9375rem,22cqi)] leading-none" :class="stage.row.species === species ? '' : 'text-soft'">{{ numberOf(stage.row) }}</span>
+          </span>
         </RouterLink>
-      </li>
-    </ul>
-  </div>
+      </div>
+    </li>
+  </ul>
 </template>
+
+<style scoped>
+/* Without a branch, or with two: a stage is a column, a Pokémon that does not evolve any more is a row, and between two stages
+   stands what it takes. On a phone the same grid is turned: the stages run down, two branches stand side by side. */
+.line {
+  display: grid;
+  gap: 6px 10px;
+  grid-template-columns: repeat(var(--leaves), minmax(0, 1fr));
+}
+.line > li > .stage {
+  grid-column: var(--leaf) / span var(--span);
+  grid-row: var(--line);
+}
+.way {
+  grid-column: var(--leaf) / span var(--span);
+  grid-row: var(--way-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* One Pokémon and three to eight ways on. */
+.fan {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fan .stage { grid-column: span var(--tile-span-phone); }
+.fan .first { grid-column: 1 / -1; }
+.fan .stage:not(.first) .card { justify-content: space-between; }
+
+/* A card is as wide as its column: the art stands beside the name where there is room for both, else above it. */
+.stage { display: grid; container: stage / inline-size; }
+.card {
+  --art: 6rem;
+  --max: 1.875rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 10px 16px;
+  border-radius: 10px;
+  text-align: center;
+}
+.art { width: var(--art); height: var(--art); flex: none; object-fit: contain; }
+.text { width: 100%; min-width: 0; container-type: inline-size; }
+@container stage (width >= 16.5rem) {
+  .line .card, .first .card {
+    --art: 5.5rem;
+    --max: 2rem;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 18px;
+    padding: 12px 16px;
+    text-align: left;
+  }
+  .line .text, .first .text { flex: 1; }
+}
+
+@media (width >= 40rem) {
+  @container stage (width >= 18.5rem) {
+    .line .card, .first .card { --art: 6.875rem; --max: 2.5rem; padding: 18px 20px; }
+  }
+  @container stage (width >= 22rem) {
+    .line .card, .first .card { --art: 8.125rem; padding: 18px 24px; }
+  }
+  @container stage (width >= 27rem) {
+    .line .card, .first .card { --max: 3.5rem; }
+  }
+
+  .line {
+    --way: calc(3.5rem + 4rem / var(--ways));
+    gap: 14px 0;
+    grid-template-columns: repeat(var(--ways), minmax(0, 1fr) var(--way)) minmax(0, 1fr);
+  }
+  .line > li > .stage {
+    grid-column: var(--line);
+    grid-row: var(--leaf) / span var(--span);
+  }
+  .way {
+    grid-column: var(--way-line);
+    grid-row: var(--leaf) / span var(--span);
+    flex-direction: column;
+    padding: 0 4px;
+  }
+  .fan { gap: 14px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .fan .stage { grid-column: span var(--tile-span); }
+  .fan .first { grid-column: 1 / -1; }
+  /* over the rows of its branches a card is high: the art gets the room */
+  .line .tall .card {
+    --art: min(100%, 12.5rem);
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .line .tall .text { flex: none; }
+}
+@media (width >= 64rem) {
+  .fan { grid-template-columns: minmax(0, 3fr) repeat(12, minmax(0, 0.65fr)); }
+  .fan .first { grid-column: 1; grid-row: 1 / span var(--lines); }
+  .fan .first .card {
+    --art: min(100%, 15rem);
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .fan .first .text { flex: none; }
+  .fan .card { --art: 6.875rem; }
+}
+@media (width >= 80rem) {
+  .line { --way: 7rem; }
+}
+</style>
