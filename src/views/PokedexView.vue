@@ -280,7 +280,9 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
           </div>
         </Sheet>
 
-        <div class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:gap-3">
+        <!-- Under the types on wider screens: it comes and goes with the filters, and must not move them under the pointer.
+             Without filters it takes no place there, but stays in the page, or its first number would not be read out. -->
+        <div class="flex w-full flex-wrap items-center gap-2 sm:order-2 sm:gap-3" :class="{ 'sm:sr-only': !hasFilters }">
           <button
             v-for="f in activeFilters"
             :key="f.key"
@@ -299,7 +301,7 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
             @click="reset"
           >{{ t('common.reset') }}</button>
           <!-- without filters the number is in the header of the page -->
-          <span role="status" class="num ml-auto text-xs text-muted">{{ pokedex && hasFilters ? t('pokedex.found', filtered.length) : '' }}</span>
+          <span role="status" class="num ml-auto text-xs text-muted sm:ml-0">{{ pokedex && hasFilters ? t('pokedex.found', filtered.length) : '' }}</span>
         </div>
       </div>
     </section>
