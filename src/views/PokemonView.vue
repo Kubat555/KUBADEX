@@ -425,7 +425,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
             </div>
 
             <div
-              class="flex flex-col gap-4.5 sm:max-xl:col-span-2 sm:max-xl:mt-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:gap-8
+              class="texts flex flex-col gap-4.5 sm:max-xl:col-span-2 sm:max-xl:mt-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:gap-8
                 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:gap-6"
             >
               <div class="flex flex-col gap-4.5 xl:gap-6" :class="{ 'sm:max-xl:contents': !abilities.length }">
@@ -525,3 +525,5 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 @media (width < 40rem) { .abilities { padding-top: 1rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
 @media (width >= 80rem) { .abilities { padding-top: 1.375rem; border-top: 2px solid rgb(255 255 255 / 0.22); } }
 </style>
+/* without abilities they are half as high as the picture beside them: in the middle of it */
+@media (width >= 80rem) { .texts:not(:has(.abilities)) { min-height: 23rem; justify-content: center; } }
