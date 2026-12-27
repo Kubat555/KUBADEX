@@ -308,7 +308,7 @@ async function impossibleSection(context) {
     })
   return section(
     'Evolutions with a condition that the game does not have',
-    'A place in another region, or a held item in a game without held items. PokéAPI has no other row for these games.',
+    'A place in another region, or a held item in a game without held items. PokéAPI has no other row for these games. The site tells such an item as one that is used.',
     table(['Game', 'Evolves into', 'Way', 'Is there another way'], rows),
   )
 }

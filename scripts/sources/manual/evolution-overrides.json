@@ -1,4 +1,10 @@
 [
   { "species": "milotic", "vg": "black-white", "trigger": "trade", "until": null },
-  { "species": "milotic", "vg": "omega-ruby-alpha-sapphire", "trigger": "level-up", "until": 18 }
+  { "species": "milotic", "vg": "omega-ruby-alpha-sapphire", "trigger": "level-up", "until": 18 },
+  { "species": "probopass", "vg": "sun-moon", "trigger": "level-up", "location": "blush-mountain", "until": 20 },
+  { "species": "probopass", "vg": "sun-moon", "trigger": "level-up", "location": "vast-poni-canyon", "until": 20 },
+  { "species": "probopass", "vg": "diamond-pearl", "trigger": "level-up", "since": 25, "until": 25 },
+  { "species": "probopass", "vg": "scarlet-violet", "trigger": "use-item", "since": 26, "until": 26 },
+  { "species": "runerigus", "vg": "sword-shield", "trigger": "take-damage", "until": 29 },
+  { "species": "runerigus", "vg": "sword-shield", "trigger": "take-damage", "since": 30, "until": null, "place": "lumiose-city" }
 ]

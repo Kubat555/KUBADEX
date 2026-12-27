@@ -119,17 +119,31 @@ async function loadPeriods(meta) {
 
   const species = (await loadCsv('pokemon_species')).byId
   const triggers = (await loadCsv('evolution_triggers')).byId
-  for (const { species: slug, vg, trigger, until } of await loadManual('evolution-overrides')) {
-    const found = periods.filter(
+  const { rows: locations, byId: places } = await loadCsv('locations')
+  // What PokéAPI does not know. An entry names one row by species, game and trigger, and by its location if there are
+  // several. Without `since` it says when the row ends; with `since` the row works again from there to `until`, in `place`
+  // if that game has another one.
+  const known = [...periods]
+  for (const { species: slug, vg, trigger, location, since, until, place } of await loadManual('evolution-overrides')) {
+    const found = known.filter(
       ({ row }) =>
         species.get(row.evolved_species_id).identifier === slug &&
         vgs.get(row.version_group_id).identifier === vg &&
-        triggers.get(row.evolution_trigger_id).identifier === trigger,
+        triggers.get(row.evolution_trigger_id).identifier === trigger &&
+        (!location || places.get(row.location_id)?.identifier === location),
     )
     if (found.length !== 1) {
       throw new BuildError(`evolution-overrides.json: ${slug}, ${vg}, ${trigger}: ${found.length} rows in PokéAPI, not 1`)
     }
-    found[0].until = until ?? undefined
+    if (since) {
+      const there = place && locations.find(({ identifier }) => identifier === place)
+      if (place && !there) throw new BuildError(`evolution-overrides.json: ${slug}: no location ${place}`)
+      // A copy: the rows of loadCsv are shared.
+      const row = there ? { ...found[0].row, location_id: there.id } : found[0].row
+      periods.push({ row, since, until: until ?? undefined })
+    } else {
+      found[0].until = until ?? undefined
+    }
   }
   return periods.sort((a, b) => a.row.id - b.row.id)
 }
