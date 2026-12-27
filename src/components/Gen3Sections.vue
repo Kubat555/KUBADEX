@@ -203,7 +203,7 @@ const hints = computed(() => {
           <template v-if="entry.training.genderFemale === null">{{ t('pokemon.training.genderless') }}</template>
           <template v-else>
             <span class="text-spec">{{ t('pokemon.training.male') }} <span class="num">{{ percent.format((100 - entry.training.genderFemale) / 100) }}</span></span>
-            <span class="text-type-psychic">{{ t('pokemon.training.female') }} <span class="num">{{ percent.format(entry.training.genderFemale / 100) }}</span></span>
+            <span class="text-bad">{{ t('pokemon.training.female') }} <span class="num">{{ percent.format(entry.training.genderFemale / 100) }}</span></span>
           </template>
         </dd>
       </div>

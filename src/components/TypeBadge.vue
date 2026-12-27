@@ -1,9 +1,8 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 
-// Text uses the `-ink` variant where the type has one (its fill is < 4.5:1 as text); tint and ring keep the fill colour.
-// Onest caps, not the pixel display font: the pixel font is never set under 16px. The tint is mixed into the page background,
-// not into transparency, so the text keeps >= 4.5:1 on any surface (a selected or hovered surface-2 row included).
+// White on the colour of the type. On a band and on the colour of a type (`on-*` in main.css) it has a dark frame: a plate
+// would be lost on its own colour.
 defineProps({
   type: { type: String, required: true },
   size: { type: String, default: 'md' }, // sm | md
@@ -14,12 +13,8 @@ const { t } = useI18n()
 
 <template>
   <span
-    class="inline-flex items-center rounded font-body font-semibold uppercase leading-none tracking-[0.08em]"
-    :class="size === 'sm' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-1 text-xs'"
-    :style="{
-      color: `var(--color-type-${type}-ink, var(--color-type-${type}))`,
-      background: `color-mix(in srgb, var(--color-type-${type}) 16%, var(--color-bg))`,
-      boxShadow: `inset 0 0 0 1px color-mix(in srgb, var(--color-type-${type}) 45%, transparent)`,
-    }"
+    class="inline-flex shrink-0 items-center justify-center rounded-md font-body leading-none font-semibold whitespace-nowrap text-white shadow-[0_0_0_3px_var(--badge-ring)]"
+    :class="size === 'sm' ? 'px-2.75 py-1.75 text-sm' : 'px-4 py-2.5 text-base'"
+    :style="{ background: `var(--color-type-${type})` }"
   >{{ t('types.' + type) }}</span>
 </template>

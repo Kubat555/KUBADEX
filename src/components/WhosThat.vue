@@ -196,7 +196,7 @@ function playCry() {
     <!-- the streak sits in the screen's corner like a game HUD, so the caption next to the art stays one line -->
     <p
       v-if="streak >= 2"
-      class="absolute top-2 left-2 z-10 inline-flex items-center gap-0.5 rounded bg-bg/85 px-1 text-type-electric"
+      class="absolute top-2 left-2 z-10 inline-flex items-center gap-0.5 rounded bg-bg/85 px-1 text-accent"
       :title="t('wtp.streak', { n: streak })"
     >
       <Icon name="flame" />
