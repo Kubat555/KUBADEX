@@ -244,7 +244,7 @@ const tileText = ({ member, ok }, game) => {
                 <span aria-hidden="true" class="font-display text-[min(12.25rem,170cqi)] leading-[0.72]">{{ i + 1 }}</span>
               </button>
               <div v-else class="@container relative flex min-h-74 flex-col gap-2.5 rounded-[10px] bg-panel p-3 xl:min-h-87">
-                <span aria-hidden="true" class="flex flex-1 items-center justify-center font-display text-[min(17.875rem,156cqi)] leading-[0.72]">{{ i + 1 }}</span>
+                <span aria-hidden="true" class="pointer-events-none flex flex-1 items-center justify-center font-display text-[min(17.875rem,156cqi)] leading-[0.72]">{{ i + 1 }}</span>
                 <p aria-hidden="true" class="text-[min(1.0625rem,13cqi)] leading-tight font-bold whitespace-nowrap">{{ t('compare.add') }}</p>
                 <PokemonPicker
                   :ref="(el) => { slotParts[i] = el }"
@@ -341,10 +341,10 @@ const tileText = ({ member, ok }, game) => {
             <EmptyState v-if="detailsFailed" class="on-panel rounded-[10px]" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
               <template #actions><Btn primary @click="loadDetails">{{ t('common.retry') }}</Btn></template>
             </EmptyState>
-            <ul v-else class="grid gap-2.5 sm:gap-3.5 lg:grid-cols-6 xl:grid-cols-5">
+            <ul v-else class="team-games grid gap-2.5 sm:gap-3.5 lg:grid-cols-6">
               <li
                 v-for="{ game: slug, tiles, count } in availability" :key="slug"
-                class="flex min-w-0 flex-col gap-3 rounded-[10px] bg-panel p-3 sm:gap-4 sm:p-4 lg:col-span-2 lg:nth-[n+4]:col-span-3 xl:col-span-1!"
+                class="flex min-w-0 flex-col gap-3 rounded-[10px] bg-panel p-3 sm:gap-4 sm:p-4 lg:col-span-2 lg:nth-[n+4]:col-span-3"
               >
                 <div class="flex items-center gap-3 sm:gap-3.5">
                   <span class="w-13 shrink-0 sm:w-19"><GameCover :game="slug" /></span>
@@ -391,6 +391,13 @@ const tileText = ({ member, ok }, game) => {
   @media (64rem <= width < 80rem) { top: -4.25rem; right: 10rem; width: 22.5rem; }
   @media (80rem <= width < 90rem) { top: -6rem; right: 13rem; width: 26.25rem; }
   @media (width >= 90rem) { top: -6.5rem; right: 17.5rem; width: 27.25rem; }
+}
+/* five games in a row only where three sprites fit side by side into a card; before 3 + 2 */
+.team-games {
+  @media (width >= 87.5rem) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    > li { grid-column: auto; }
+  }
 }
 /* the plates of a line share its width; the 1px is for rounding */
 .team-plate {
