@@ -1,9 +1,5 @@
 export const dexNo = (n) => '#' + String(n).padStart(3, '0')
 
-export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
-
-export const statTotal = (stats) => Object.values(stats).reduce((a, b) => a + b, 0)
-
 export const STAT_ORDER = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
 
 /** Color a base stat value on the classic 0–180 scale. */

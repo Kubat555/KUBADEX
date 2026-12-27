@@ -103,26 +103,16 @@
     "found": "none found | {n} found | {n} found",
     "count": "{n} Pokémon",
     "inGame": "All in this game",
-    "title": "Gen III",
-    "accent": "Field Guide",
-    "intro": "Every Pokémon of FireRed, LeafGreen, Ruby, Sapphire & Emerald — stats, abilities, evolutions, full movesets and exactly {where} in each version.",
-    "introWhere": "where to find them",
     "search": "Search by name or number",
     "searchPlaceholder": "Name or number…",
     "random": "Random",
     "randomHint": "Open a random Pokémon",
     "filters": "Filters",
     "dex": "Dex",
-    "dexes": {
-      "national": "National",
-      "kanto": "Kanto",
-      "hoenn": "Hoenn"
-    },
     "sort": "Sort",
     "sortId": "Dex №",
     "sortName": "Name",
     "sortChip": "Sort: {name}",
-    "game": "Game",
     "type": "Type, up to two",
     "gen": "Generation",
     "genAny": "All generations",
@@ -174,7 +164,6 @@
     "normal": "Normal",
     "shiny": "Shiny",
     "spriteLabel": "Sprite",
-    "spriteAlt": "{name} sprite",
     "cry": "Cry",
     "national": "National",
     "region": {
@@ -182,7 +171,6 @@
       "hoenn": "Hoenn"
     },
     "gameScope": "Game — applies to the whole page",
-    "flavorFallback": "{game} has no dex entry of its own — this one is from {from}.",
     "flavorFrom": "Text from {game}.",
     "height": "Height",
     "weight": "Weight",
@@ -281,7 +269,6 @@
     "title": "Map",
     "accent": "Explorer",
     "subtitle": "Pick any place to see every wild Pokémon there, per version.",
-    "region": "Region",
     "places": "Places",
     "offMap": "Off-map areas",
     "selectTitle": "Select a location",
@@ -401,7 +388,6 @@
   "errors": {
     "notFound": "Page not found",
     "notFoundHint": "There is nothing at this address — the link may be broken.",
-    "pokemonNotFound": "There is no Pokémon {n} here: this Pokédex ends at {max}.",
     "toPokedex": "Open the Pokédex",
     "loadFailed": "Couldn't load",
     "loadFailedHint": "Check your connection and try again."
