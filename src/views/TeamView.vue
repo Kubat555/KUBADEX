@@ -1,29 +1,113 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, shallowRef, computed, nextTick, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTeamStore } from '../stores/team'
-import { loadPokemon, spriteUrl } from '../lib/api'
-import { speciesPath } from '../lib/paths'
+import { artUrl, loadPokemon, loadRows, spriteUrl } from '../lib/api'
+import { cartridge, GEN3_GAMES } from '../lib/cartridges'
+import { nameOf } from '../lib/names'
+import { pokemonPath } from '../lib/paths'
 import { ancestorIds, isObtainable } from '../lib/obtain'
+import { speciesCards } from '../lib/speciesCards'
+import { lineEm, wordEm } from '../lib/titleSize'
 import { TYPES, defenseProfile, effectiveness, knownAbilities } from '../lib/typeChart'
-import { GAMES, GAME_ORDER } from '../data/games'
 import { specialFor } from '../data/specialEncounters'
 import { dexNo, fmtMult } from '../lib/utils'
-import TypeBadge from '../components/TypeBadge.vue'
+import { useMedia } from '../composables/useMedia'
+import DamageTable from '../components/DamageTable.vue'
+import GameCover from '../components/GameCover.vue'
 import PokemonPicker from '../components/PokemonPicker.vue'
-import PageHeader from '../components/ui/PageHeader.vue'
+import TypeBadge from '../components/TypeBadge.vue'
+import Band from '../components/ui/Band.vue'
+import Btn from '../components/ui/Btn.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
-import Skeleton from '../components/ui/Skeleton.vue'
-import SpriteImg from '../components/ui/SpriteImg.vue'
+import GameSprite from '../components/ui/GameSprite.vue'
 import Icon from '../components/ui/Icon.vue'
+import SpriteImg from '../components/ui/SpriteImg.vue'
+import porygon from '../assets/shell/porygon2.webp'
 
-defineProps({ game: { type: String, required: true } })
+const props = defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 const team = useTeamStore()
-const details = ref({}) // id -> loadMember()
-// id -> true when its entry could not be loaded: that slot offers the picker again instead of a placeholder forever
-const failed = ref({})
+const isPhone = useMedia('(width < 40rem)')
+const isDesktop = useMedia('(width >= 64rem)')
+const isFull = useMedia('(width >= 90rem)')
+
+// ---- the members ----
+const rows = shallowRef(null)
+const loading = ref(false)
+const failed = ref(false) // the names and types could not be loaded: an error with a retry; the saved team stays as it is
+async function load() {
+  loading.value = true
+  try {
+    rows.value = await loadRows()
+    failed.value = false
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+}
+load()
+
+const cards = computed(() => new Map(speciesCards(rows.value ?? [], props.game).map((row) => [row.species, row])))
+/** The six slots: `{ row, takes }` or null. A saved number that is not of a Pokémon in these games is an empty slot. */
+const slots = computed(() => team.slots.map((id) => {
+  const row = cards.value.get(id)
+  return row ? { row, takes: defenseProfile(row.types, undefined, knownAbilities(row.species)) } : null
+}))
+const members = computed(() => slots.value.filter(Boolean))
+const filled = computed(() => members.value.map(({ row }) => row.species))
+
+const colorOf = ({ row }) => `var(--color-type-${row.types[0]})`
+const spriteSet = computed(() => cartridge(props.game).spriteSet)
+
+// ---- an empty slot on a phone ----
+// It is a tab: the field and the list have the whole width under its line. One is open at a time, at first the first one.
+const COLS = 3
+const chosenSlot = ref(-1)
+const isFree = (i) => (rows.value ? slots.value[i] === null : team.slots[i] === null)
+const openSlot = computed(() => (isFree(chosenSlot.value) ? chosenSlot.value : team.slots.findIndex((_, i) => isFree(i))))
+const endsOpenLine = (i) => openSlot.value >= 0 && i === Math.floor(openSlot.value / COLS) * COLS + COLS - 1
+const panelId = useId()
+const picker = ref(null)
+async function openTab(i) {
+  chosenSlot.value = i
+  await nextTick() // the field may move to the other line
+  picker.value?.[0]?.focus()
+}
+
+// ---- what the types say ----
+const shared = computed(() => TYPES
+  .map((type) => ({
+    type,
+    weak: members.value.filter(({ takes }) => takes[type] > 1),
+    resist: members.value.filter(({ takes }) => takes[type] < 1),
+  }))
+  .filter(({ weak, resist }) => weak.length >= 2 && weak.length > resist.length))
+
+/** the types that no member hits super-effectively with a move of its own type */
+const notCovered = computed(() => {
+  const own = [...new Set(members.value.flatMap(({ row }) => row.types))]
+  if (!own.length) return []
+  return TYPES.filter((type) => own.every((attack) => effectiveness(attack, type) < 2))
+})
+
+// One plate has its name and its sprites in a line, two or three stand side by side. Wide ones have sprites at ×2.
+const sharedCols = computed(() => {
+  const { length } = shared.value
+  return length === 4 ? 2 : Math.min(length, 3)
+})
+const spriteBox = ({ weak }) => {
+  const isLarge = sharedCols.value === 1
+    ? (isDesktop.value && weak.length === 2) || (isFull.value && weak.length === 3)
+    : isFull.value && sharedCols.value === 2 && weak.length === 2
+  return isLarge ? 128 : 64
+}
+
+// ---- where to find them ----
+const details = ref({}) // id → its entry
+const detailsFailed = ref(false)
 
 /** The entry with those of its pre-evolutions, `ancestors`, the nearest first: where to get it depends on them too. */
 async function loadMember(id) {
@@ -31,218 +115,228 @@ async function loadMember(id) {
   const ancestors = await Promise.all(ancestorIds(detail.evolution, id).map(loadPokemon))
   return { ...detail, ancestors }
 }
+async function loadDetails() {
+  const missing = filled.value.filter((id) => !details.value[id])
+  const answers = await Promise.allSettled(missing.map(loadMember))
+  answers.forEach(({ value }, i) => { if (value) details.value[missing[i]] = value })
+  detailsFailed.value = answers.some(({ status }) => status === 'rejected')
+}
+watch(filled, loadDetails, { immediate: true })
 
-// every slot loads on its own, so one entry that fails does not hold back the others
-watch(
-  () => [...team.slots],
-  (slots) => {
-    for (const id of new Set(slots)) {
-      if (!id || details.value[id]) continue
-      loadMember(id).then(
-        (d) => {
-          details.value[id] = d
-          delete failed.value[id]
-        },
-        () => (failed.value[id] = true),
-      )
-    }
-  },
-  { immediate: true },
-)
-
-const filled = computed(() => team.slots.filter(Boolean))
-const members = computed(() => filled.value.map((id) => details.value[id]).filter(Boolean))
-
-/** defensive coverage: per attacking type → lists of weak / resistant members */
-const coverage = computed(() =>
-  TYPES.map((ty) => {
-    const weak = []
-    const resist = []
-    for (const m of members.value) {
-      const mult = defenseProfile(m.types, undefined, knownAbilities(m.id))[ty]
-      if (mult > 1) weak.push({ m, mult })
-      else if (mult < 1) resist.push({ m, mult })
-    }
-    return { type: ty, weak, resist }
-  }),
-)
-
-const dangerTypes = computed(() => coverage.value.filter((c) => c.weak.length >= 2 && c.weak.length > c.resist.length))
-
-/** offensive STAB coverage: which defender types at least one member hits super-effectively */
-const stabTypes = computed(() => [...new Set(members.value.flatMap((m) => m.types))])
-const offense = computed(() =>
-  TYPES.map((def) => ({
-    type: def,
-    hit: Math.max(0, ...stabTypes.value.map((atk) => effectiveness(atk, def))),
-  })),
-)
-const notCovered = computed(() => offense.value.filter((o) => o.hit < 2).map((o) => o.type))
-
-/** per-version availability of the whole team, by the rule of "Where to find" on the page of a Pokémon */
-const availability = computed(() =>
-  GAME_ORDER.map((v) => ({
-    version: v,
-    members: members.value.map((m) => ({ m, ok: isObtainable({ p: m, version: v, ancestors: m.ancestors, specialFor }) })),
-  })),
-)
+/** by game, by the rule of "Where to find" on the page of a Pokémon; `ok` is null while the entry of a member is loading */
+const availability = computed(() => GEN3_GAMES.map((game) => {
+  const tiles = members.value.map((member) => {
+    const p = details.value[member.row.species]
+    return { member, ok: p ? isObtainable({ p, version: game, ancestors: p.ancestors, specialFor }) : null }
+  })
+  return { game, tiles, count: tiles.some(({ ok }) => ok === null) ? null : tiles.filter(({ ok }) => ok).length }
+}))
+const tileText = ({ member, ok }, game) => {
+  if (ok === null) return nameOf(member.row)
+  return t(ok ? 'team.inGame' : 'team.notInGame', { name: nameOf(member.row), game: cartridge(game).name })
+}
 </script>
 
 <template>
-  <div class="wrap py-6">
-    <PageHeader :title="t('team.title')" :accent="t('team.accent')">
-      {{ t('team.subtitle') }}
-      <template v-if="filled.length" #actions>
-        <button
-          type="button"
-          class="h-10 rounded-lg border border-line-strong px-3 font-display text-base uppercase tracking-[1px] text-muted transition-colors duration-(--dur-1) hover:border-dexglow hover:text-ink active:translate-y-px"
-          @click="team.clear()"
-        >{{ t('team.clear') }}</button>
+  <div>
+    <!-- the picture stands beside the text down to 320px; the `hidden` are for another font size in the browser, where the
+         breakpoints come at other widths and there is no place for it -->
+    <Band
+      :title="t('nav.team')"
+      art="latios"
+      art-class="max-[18.5rem]:hidden sm:max-[639px]:hidden lg:max-[1023px]:hidden xl:max-[1279px]:hidden min-[1281px]:max-[80rem]:hidden min-[1441px]:max-[90rem]:hidden max-sm:-top-5.5 max-sm:-right-17 max-sm:w-55 max-[22.4rem]:-right-20 sm:max-lg:-top-14 sm:max-lg:-right-8 sm:max-lg:w-80 lg:max-xl:-top-17 lg:max-xl:right-40 lg:max-xl:w-90 xl:max-[90rem]:-top-24 xl:max-[90rem]:right-52 xl:max-[90rem]:w-105 min-[90rem]:-top-26 min-[90rem]:right-70 min-[90rem]:w-109"
+    >
+      <span class="block max-w-42 sm:max-w-none">{{ t('team.lead') }}</span>
+      <template v-if="team.slots.some(Boolean)" #side>
+        <Btn @click="team.clear()"><Icon name="close" />{{ t('team.clear') }}</Btn>
       </template>
-    </PageHeader>
+    </Band>
 
-    <!-- slots -->
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      <div
-        v-for="(id, i) in team.slots" :key="i"
-        class="animate-fadeup relative flex min-h-44 flex-col items-center justify-center rounded-2xl border p-3"
-        :class="id && !failed[id] ? 'border-line bg-surface-1' : 'border-dashed border-line bg-surface-1/50'"
-        :style="{ animationDelay: i * 40 + 'ms' }"
-      >
-        <template v-if="id && details[id]">
-          <button
-            type="button"
-            :aria-label="t('team.remove', { name: details[id].label })"
-            class="absolute right-1 top-1 grid size-9 place-items-center rounded-lg text-dim transition-colors duration-(--dur-1) hover:text-dexglow active:translate-y-px"
-            @click="team.remove(i)"
-          >
-            <Icon name="close" />
-          </button>
-          <RouterLink :to="speciesPath(game, details[id].name)" class="flex flex-col items-center">
-            <SpriteImg :src="spriteUrl(id, 'gen3')" alt="" />
-            <span class="num mt-1 text-xs text-dim">{{ dexNo(id) }}</span>
-            <span class="text-sm font-semibold text-ink">{{ details[id].label }}</span>
-          </RouterLink>
-          <div class="mt-1.5 flex flex-wrap justify-center gap-1">
-            <TypeBadge v-for="ty in details[id].types" :key="ty" :type="ty" size="sm" />
-          </div>
-        </template>
+    <!-- the clip is for the empty edges of the small pictures in the last column of the table -->
+    <div class="wrap flex flex-col gap-11 pt-4 pb-10 overflow-x-clip sm:gap-16 sm:pt-6.5 sm:pb-18">
+      <EmptyState v-if="failed" class="on-panel rounded-[10px]" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
+        <template #picture><img :src="porygon" alt="" width="128" height="128" class="pixelated" /></template>
+        <template #actions><Btn primary :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn></template>
+      </EmptyState>
 
-        <!-- a filled slot whose entry is still loading: its shape, not an empty picker -->
-        <div v-else-if="id && !failed[id]" aria-busy="true" class="flex w-full flex-col items-center gap-2">
-          <span class="sr-only">{{ t('common.loading') }}</span>
-          <Skeleton :w="64" :h="64" :rounded="8" />
-          <Skeleton w="35%" :h="12" />
-          <Skeleton w="65%" :h="16" />
-          <Skeleton w="50%" :h="18" />
-        </div>
-
-        <template v-else>
-          <span class="eyebrow mb-2">{{ t('team.slot', { n: i + 1 }) }}</span>
-          <div class="w-full">
-            <PokemonPicker
-              :exclude="filled"
-              :placeholder="t('team.add')"
-              :label="t('team.addLabel', { n: i + 1 })"
-              @pick="team.setSlot(i, $event)"
-            />
-          </div>
-        </template>
-      </div>
-    </div>
-
-    <EmptyState v-if="!filled.length" class="mt-6" :title="t('team.empty')" :hint="t('team.emptyHint')" />
-
-    <template v-else-if="members.length">
-      <!-- warnings -->
-      <section v-if="dangerTypes.length || notCovered.length" class="animate-fadeup mt-5 grid gap-4 lg:grid-cols-2">
-        <div v-if="dangerTypes.length" class="rounded-2xl border border-bad/40 bg-bad/5 p-4">
-          <h2 class="flex items-center gap-2 font-display text-base uppercase tracking-[1px] text-bad">
-            <Icon name="warn" />{{ t('team.sharedWeak') }}
-          </h2>
-          <p class="mt-1.5 text-sm text-muted">{{ t('team.sharedWeakHint') }}</p>
-          <div class="mt-2 flex flex-wrap gap-1.5">
-            <span v-for="d in dangerTypes" :key="d.type" class="flex items-center gap-1.5">
-              <TypeBadge :type="d.type" size="sm" /><span class="num text-xs text-dim">×{{ d.weak.length }}</span>
-            </span>
-          </div>
-        </div>
-        <div v-if="notCovered.length" class="rounded-2xl border border-line bg-surface-1 p-4">
-          <h2 class="eyebrow">{{ t('team.noStab') }}</h2>
-          <div class="mt-2 flex flex-wrap gap-1.5">
-            <TypeBadge v-for="ty in notCovered" :key="ty" :type="ty" size="sm" />
-          </div>
-        </div>
-      </section>
-
-      <!-- defensive table -->
-      <section class="animate-fadeup mt-5 rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 60ms">
-        <h2 class="eyebrow">{{ t('team.defense') }}</h2>
-        <p class="mt-1 text-sm text-dim">{{ t('team.defenseHint') }}</p>
-        <div class="scrollbar-thin mt-3 overflow-x-auto">
-          <table class="w-full min-w-140 text-sm">
-            <thead>
-              <tr class="border-b border-line text-left text-xs font-semibold uppercase tracking-wider">
-                <th scope="col" class="py-2 pr-3 font-semibold text-muted">{{ t('team.col.attack') }}</th>
-                <th scope="col" class="py-2 pr-3 font-semibold text-bad">{{ t('team.col.weak') }}</th>
-                <th scope="col" class="py-2 font-semibold text-good">{{ t('team.col.resist') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <!-- icons: -my-2 lets an icon box overhang its line by 8px above and below (one-line rows stay low);
-                   a wrapped line gets the 2×8px back (gap-y-4), so the icon boxes of two lines never overlap -->
-              <tr v-for="c in coverage" :key="c.type" class="border-b border-line/40">
-                <th scope="row" class="py-1.5 pr-3 text-left font-normal"><TypeBadge :type="c.type" size="sm" /></th>
-                <td class="py-2 pr-3">
-                  <span v-if="!c.weak.length" class="text-dim">—</span>
-                  <span v-else class="inline-flex flex-wrap items-center gap-x-2.5 gap-y-4">
-                    <span v-for="w in c.weak" :key="w.m.id" class="inline-flex items-center">
-                      <SpriteImg :src="spriteUrl(w.m.id, 'icons')" :alt="w.m.label" :title="w.m.label" :w="68" :h="56" centred class="-my-2" />
-                      <span class="num text-base text-bad">×{{ fmtMult(w.mult) }}</span>
-                    </span>
+      <template v-else>
+        <div class="flex flex-col gap-6.5 sm:gap-6">
+          <div class="grid grid-cols-3 gap-2 sm:gap-3.5 lg:grid-cols-6" :aria-busy="!rows">
+            <template v-for="(member, i) in slots" :key="i">
+              <article v-if="member" class="@container relative flex min-w-0 flex-col overflow-hidden rounded-[10px] bg-panel">
+                <RouterLink
+                  :to="pokemonPath(game, member.row)"
+                  class="on-tile press flex h-42 flex-col px-2.25 pt-3.5 pb-1 focus-visible:-outline-offset-4 sm:h-64 sm:px-4 sm:pt-4.5 sm:pb-1.5 lg:h-60 xl:h-72.5"
+                  :style="{ '--tile': colorOf(member) }"
+                >
+                  <span class="font-display text-xl sm:text-[1.625rem]">{{ dexNo(member.row.species) }}</span>
+                  <span class="@container mt-5 block sm:mt-4">
+                    <span
+                      class="title-fit block font-display leading-[0.84] whitespace-nowrap [--max:min(2.71875rem,25cqi)]"
+                      :style="{ '--em': lineEm(nameOf(member.row)) }"
+                    >{{ nameOf(member.row) }}</span>
                   </span>
-                </td>
-                <td class="py-2">
-                  <span v-if="!c.resist.length" class="text-dim">—</span>
-                  <span v-else class="inline-flex flex-wrap items-center gap-x-2.5 gap-y-4">
-                    <span v-for="r in c.resist" :key="r.m.id" class="inline-flex items-center">
-                      <SpriteImg :src="spriteUrl(r.m.id, 'icons')" :alt="r.m.label" :title="r.m.label" :w="68" :h="56" centred class="-my-2" />
-                      <span class="num text-base text-good">×{{ fmtMult(r.mult) }}</span>
-                    </span>
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+                  <img :src="artUrl(member.row.slug)" alt="" width="475" height="475" class="-mx-2.25 h-0 w-[calc(100%+1.125rem)] max-w-none flex-1 object-contain sm:-mx-4 sm:w-[calc(100%+2rem)]" />
+                </RouterLink>
+                <button
+                  type="button"
+                  :aria-label="t('team.remove', { name: nameOf(member.row) })"
+                  class="press absolute top-0 right-0 grid size-11 cursor-pointer place-items-center rounded-lg text-white sm:top-1.5 sm:right-1.5 sm:bg-black/24"
+                  @click="team.remove(i)"
+                >
+                  <Icon name="close" />
+                </button>
+                <p class="pt-2.25 pr-1 pb-2.75 pl-2.25 text-[min(0.8125rem,14.5cqi)] leading-[1.3] font-semibold tracking-[-0.01em] @min-[11.2rem]:hidden sm:px-4 sm:text-[0.9375rem]">{{ member.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
+                <div class="flex gap-1.5 px-4 pt-3.5 pb-4 @max-[11.2rem]:hidden">
+                  <TypeBadge v-for="type in member.row.types" :key="type" :type="type" size="sm" class="@max-[12.5rem]:px-2" />
+                </div>
+              </article>
 
-      <!-- availability -->
-      <section class="animate-fadeup mt-5 rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 100ms">
-        <h2 class="eyebrow">{{ t('team.availability') }}</h2>
-        <p class="mt-1 text-sm text-dim">{{ t('team.availabilityHint') }}</p>
-        <div class="mt-3 space-y-2">
-          <div v-for="a in availability" :key="a.version" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span :data-game="a.version" class="w-24 shrink-0 font-display text-base tracking-[1px] text-game-ink">{{ GAMES[a.version].label }}</span>
-            <ul class="flex flex-wrap gap-2">
-              <li
-                v-for="x in a.members" :key="x.m.id"
-                class="rounded-lg border"
-                :class="x.ok ? 'border-line bg-surface-2' : 'border-line/50 opacity-30 grayscale'"
+              <!-- a saved member before its name is here: its plate, not an empty slot -->
+              <div v-else-if="!isFree(i)" class="min-h-51 animate-pulse rounded-[10px] bg-panel sm:min-h-74 xl:min-h-87">
+                <p class="sr-only">{{ t('common.loading') }}</p>
+              </div>
+
+              <!-- an empty slot: the field is in it, on a phone under its line -->
+              <button
+                v-else-if="isPhone" type="button"
+                :aria-label="t('team.addLabel', { n: i + 1 })"
+                :aria-expanded="i === openSlot"
+                :aria-controls="panelId"
+                class="press @container flex min-h-51 cursor-pointer items-center justify-center bg-panel text-white"
+                :class="i === openSlot ? '-mb-2 rounded-t-[10px]' : 'rounded-[10px]'"
+                @click="openTab(i)"
               >
-                <SpriteImg
-                  :src="spriteUrl(x.m.id, 'icons')"
-                  :alt="t(x.ok ? 'team.available' : 'team.unavailable', { name: x.m.label })"
-                  :title="t(x.ok ? 'team.available' : 'team.unavailable', { name: x.m.label })"
-                  :w="68"
-                  :h="56"
-                  centred
+                <span aria-hidden="true" class="font-display text-[min(12.25rem,170cqi)] leading-[0.72]">{{ i + 1 }}</span>
+              </button>
+              <div v-else class="@container relative flex min-h-74 flex-col gap-2.5 rounded-[10px] bg-panel p-3 xl:min-h-87">
+                <span aria-hidden="true" class="flex flex-1 items-center justify-center font-display text-[min(17.875rem,156cqi)] leading-[0.72]">{{ i + 1 }}</span>
+                <p aria-hidden="true" class="text-[min(1.0625rem,13cqi)] leading-tight font-bold whitespace-nowrap">{{ t('compare.add') }}</p>
+                <PokemonPicker
+                  :game="game" :exclude="filled"
+                  :placeholder="t(isFull ? 'team.placeholder' : 'common.search')" :label="t('team.addLabel', { n: i + 1 })"
+                  @pick="team.setSlot(i, $event)"
                 />
+              </div>
+
+              <div
+                v-if="isPhone && endsOpenLine(i)"
+                :id="panelId"
+                class="col-span-3 flex flex-col gap-3 bg-panel px-3 pt-4 pb-3"
+                :class="['rounded-[0_10px_10px_10px]', 'rounded-[10px]', 'rounded-[10px_0_10px_10px]'][openSlot % COLS]"
+              >
+                <p aria-hidden="true" class="text-lg leading-tight font-bold">{{ t('compare.add') }}</p>
+                <PokemonPicker
+                  ref="picker" inline
+                  :game="game" :exclude="filled"
+                  :placeholder="t('team.placeholder')" :label="t('team.addLabel', { n: openSlot + 1 })"
+                  class="[&_input]:h-14 [&_input]:text-xl"
+                  @pick="team.setSlot(openSlot, $event)"
+                />
+              </div>
+            </template>
+          </div>
+
+          <!-- what the types say; without the one the other has the whole width -->
+          <div v-if="shared.length || notCovered.length" class="grid gap-2.5 sm:gap-3.5" :class="{ 'lg:grid-cols-2': shared.length && notCovered.length }">
+            <section v-if="shared.length" class="flex min-w-0 flex-col gap-4 rounded-[10px] bg-panel px-4 py-4.5 sm:gap-5 sm:px-6.5 sm:py-6">
+              <div class="@container flex flex-col gap-2">
+                <h2 class="title-fit font-display [--max:2.375rem] sm:[--max:3rem]" :style="{ '--em': wordEm(t('team.sharedWeak')) }">{{ t('team.sharedWeak') }}</h2>
+                <p class="text-[0.90625rem] leading-[1.4] text-soft sm:text-base">{{ t('team.sharedWeakHint') }}</p>
+              </div>
+              <ul class="grid flex-1 gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-2.5" :style="{ '--cols': sharedCols }">
+                <li
+                  v-for="plate in shared" :key="plate.type"
+                  class="on-tile @container flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg px-3.5 py-3"
+                  :class="sharedCols === 1 ? 'sm:px-5' : 'sm:flex-col sm:flex-nowrap sm:items-stretch sm:pt-4'"
+                  :style="{ '--tile': `var(--color-type-${plate.type})` }"
+                >
+                  <h3 class="title-fit font-display [--max:2.25rem] sm:[--max:2.75rem]" :style="{ '--em': lineEm(t(`types.${plate.type}`)) }">{{ t(`types.${plate.type}`) }}</h3>
+                  <ul class="flex flex-wrap gap-x-3 gap-y-2" :class="sharedCols === 1 ? 'ml-auto justify-end' : 'max-sm:ml-auto max-sm:justify-end sm:my-auto sm:justify-evenly sm:gap-x-1'">
+                    <li v-for="member in plate.weak" :key="member.row.species" class="flex flex-col items-center gap-0.5">
+                      <GameSprite :set="spriteSet" :slug="member.row.slug" :box="spriteBox(plate)" />
+                      <span class="sr-only">{{ nameOf(member.row) }}</span>
+                      <span class="font-display" :class="spriteBox(plate) > 64 ? 'text-[2.125rem]' : 'text-[1.625rem]'">×{{ fmtMult(member.takes[plate.type]) }}</span>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </section>
+
+            <section v-if="notCovered.length" class="flex min-w-0 flex-col gap-4 rounded-[10px] bg-panel px-4 py-4.5 sm:gap-5 sm:px-6.5 sm:py-6">
+              <div class="@container flex flex-col gap-2">
+                <h2 class="title-fit font-display [--max:2.375rem] sm:[--max:3rem]" :style="{ '--em': wordEm(t('team.noStab')) }">{{ t('team.noStab') }}</h2>
+                <p class="text-[0.90625rem] leading-[1.4] text-soft sm:text-base">{{ t('team.noStabHint') }}</p>
+              </div>
+              <!-- the plates of the last line share its width -->
+              <ul class="flex flex-1 flex-wrap gap-2 sm:gap-2.5">
+                <li
+                  v-for="type in notCovered" :key="type"
+                  class="@container flex min-h-14.5 grow items-center rounded-lg px-3.5 sm:min-h-16.5 sm:px-4.5"
+                  :class="notCovered.length > 6 ? 'basis-[calc(50%-0.5rem)] sm:basis-[calc(33.3%-0.625rem)]' : 'basis-[calc(50%-0.5rem)]'"
+                  :style="{ background: `var(--color-type-${type})` }"
+                >
+                  <span
+                    class="title-fit font-display [--max:2.125rem]"
+                    :class="notCovered.length > 6 ? 'sm:[--max:2.125rem]' : 'sm:[--max:2.75rem]'"
+                    :style="{ '--em': lineEm(t(`types.${type}`)) }"
+                  >{{ t(`types.${type}`) }}</span>
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          <EmptyState v-if="rows && !members.length" :title="t('team.empty')" :hint="t('team.emptyHint')" />
+        </div>
+
+        <template v-if="members.length">
+          <section class="flex flex-col gap-4 sm:gap-6">
+            <div class="flex flex-col gap-2 sm:gap-2.5">
+              <h2 class="font-display text-[2.875rem] sm:text-[4rem]">{{ t('team.defense') }}</h2>
+              <p class="text-[0.90625rem] leading-[1.45] text-soft sm:text-[1.0625rem]">{{ t('team.defenseHint') }}</p>
+            </div>
+            <DamageTable :game="game" :members="members" :label="t('team.defense')" />
+          </section>
+
+          <section class="flex flex-col gap-4 sm:gap-6">
+            <div class="flex flex-col gap-2 sm:gap-2.5">
+              <h2 class="font-display text-[2.875rem] sm:text-[4rem]">{{ t('team.availability') }}</h2>
+              <p class="max-w-190 text-[0.90625rem] leading-[1.45] text-soft sm:text-[1.0625rem]">{{ t('team.availabilityHint') }}</p>
+            </div>
+            <EmptyState v-if="detailsFailed" class="on-panel rounded-[10px]" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
+              <template #actions><Btn primary @click="loadDetails">{{ t('common.retry') }}</Btn></template>
+            </EmptyState>
+            <ul v-else class="grid gap-2.5 sm:gap-3.5 lg:grid-cols-6 xl:grid-cols-5">
+              <li
+                v-for="{ game: slug, tiles, count } in availability" :key="slug"
+                class="flex min-w-0 flex-col gap-3 rounded-[10px] bg-panel p-3 sm:gap-4 sm:p-4 lg:col-span-2 lg:nth-[n+4]:col-span-3 xl:col-span-1!"
+              >
+                <div class="flex items-center gap-3 sm:gap-3.5">
+                  <span class="w-13 shrink-0 sm:w-19"><GameCover :game="slug" /></span>
+                  <div class="@container flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1.75 lg:flex-col lg:flex-nowrap lg:items-start lg:justify-center">
+                    <h3 class="title-fit font-display whitespace-nowrap [--max:2rem]" :style="{ '--em': lineEm(cartridge(slug).name) }">{{ cartridge(slug).name }}</h3>
+                    <p class="text-[0.9375rem] font-semibold" :class="{ 'text-bad': count !== null && count < tiles.length }">{{ count === null ? '\u00a0' : t('team.count', { n: count, total: tiles.length }) }}</p>
+                  </div>
+                </div>
+                <!-- one line, from 1024px two; the tiles of the last one share its width -->
+                <ul class="flex gap-1 sm:gap-1.5 lg:flex-wrap" :style="{ '--cols': tiles.length === 4 ? 2 : 3 }">
+                  <li
+                    v-for="tile in tiles" :key="tile.member.row.species"
+                    class="flex h-12 min-w-0 flex-1 items-center justify-center rounded-md sm:h-17 lg:grow lg:basis-[calc((100%-0.75rem)/var(--cols))]"
+                    :style="{ background: tile.ok === false ? 'var(--ground)' : colorOf(tile.member) }"
+                  >
+                    <span class="sr-only">{{ tileText(tile, slug) }}</span>
+                    <span :class="{ 'opacity-38 grayscale': tile.ok === false }">
+                      <SpriteImg v-if="isPhone" :src="spriteUrl(tile.member.row.species, 'icons')" alt="" :w="68" :h="56" centred class="-my-1" />
+                      <GameSprite v-else :set="spriteSet" :slug="tile.member.row.slug" :box="64" />
+                    </span>
+                  </li>
+                </ul>
               </li>
             </ul>
-          </div>
-        </div>
-      </section>
-    </template>
+          </section>
+        </template>
+      </template>
+    </div>
   </div>
 </template>
