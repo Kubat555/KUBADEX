@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./games.css";
 
 @theme static {
   --font-display: "Tiny5", ui-monospace, monospace;
@@ -51,6 +52,7 @@
   --color-type-dragon: #0a6dc4;
   --color-type-dark: #6e6486;
   --color-type-steel: #5a8ea1;
+  --color-type-fairy: #ec8fe6;
   /* text variants for types whose fill is < 4.5:1 on the dark background */
   --color-type-ghost-ink: #7689bd;
   --color-type-dragon-ink: #408dd1;
@@ -87,6 +89,19 @@
     0%, 92%, 100% { opacity: 1; }
     96% { opacity: 0.2; }
   }
+}
+
+/* The colours of a game, values in games.css: `game` for lines, borders and fills, `game-ink` for text, `game-on` for text on
+   a `game` fill, `game-tint` for the background of a cover, `game-shell` for the label of a cartridge. Red says "selected",
+   these say which game it is, always next to its name. They are those of the nearest element with `data-game`, which needs
+   `inline`: without it every class would use the variable of <html>. For the same reason use var(--game) in styles, never
+   var(--color-game). */
+@theme inline {
+  --color-game: var(--game);
+  --color-game-ink: var(--game-ink);
+  --color-game-on: var(--game-on);
+  --color-game-tint: var(--game-tint);
+  --color-game-shell: var(--game-shell);
 }
 
 /* Tiny5, the pixel display font: woff2 only, one file per script. The unicode-range values are fontsource's
