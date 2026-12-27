@@ -23,6 +23,10 @@ export const MANUAL_DIR = path.join(ROOT, 'scripts', 'sources', 'manual')
 // Committed Russian names and texts, also with its own SOURCES.md.
 export const RU_DIR = path.join(ROOT, 'scripts', 'sources', 'ru')
 
+// Box covers of the games: the committed boxes and the site's pictures made of them by tools/covers.mjs.
+export const COVER_SOURCES = path.join(ROOT, 'scripts', 'sources', 'covers')
+export const OUT_COVERS = path.join(ROOT, 'src', 'assets', 'covers')
+
 // Output trees: the `data` phase owns OUT_DATA and OUT_APP (imported by the site's code), the `media` phase owns OUT_MEDIA;
 // each replaces its trees whole.
 export const OUT_DATA = path.join(ROOT, 'public', 'data', 'v2')

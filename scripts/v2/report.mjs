@@ -257,8 +257,7 @@ async function picturesSection({ spritesDir }) {
   }
   return section(
     'Pictures of another kind or form',
-    'The sources have no such picture of these Pokémon. The folders are those of `sprites/pokemon`, `.` has the sprites of ' +
-      'Black and White.',
+    'The sources have no such picture of these Pokémon. The folders are those of `sprites/pokemon`.',
     table(['Picture', 'Made of'], rows),
   )
 }
