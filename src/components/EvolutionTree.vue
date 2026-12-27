@@ -173,7 +173,7 @@ function numberOf({ species }) {
   border-radius: 10px;
   text-align: center;
 }
-.art { width: var(--art); height: var(--art); flex: none; object-fit: contain; }
+.art { width: var(--art); height: auto; flex: none; aspect-ratio: 1; object-fit: contain; } /* a share in --art is one of the width */
 .text { width: 100%; min-width: 0; container-type: inline-size; }
 @container stage (width >= 16.5rem) {
   .line .card, .first .card {

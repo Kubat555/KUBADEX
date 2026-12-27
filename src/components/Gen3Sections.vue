@@ -1,7 +1,7 @@
 <script setup>
 // The part of a Pokémon page that only the five Gen 3 games have so far: where to find it, moves, training and catching.
 // Several roots: they are sections of the page, which spaces them and has the colours of the game.
-import { ref, shallowRef, computed, watch } from 'vue'
+import { ref, shallowRef, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { loadPokemon, loadRows } from '../lib/api'
@@ -80,22 +80,45 @@ const hasMap = computed(() => encList.value.some((e) => e.onMap)) // the roaming
 const placeCount = computed(() => t('pokemon.where.places', { n: encList.value.length, game: version.value.label }, encList.value.length))
 const offMapEncounters = computed(() => encList.value.filter((e) => !e.onMap))
 
-// The map gives its height to the list beside it. Few places do not fill it: they get larger, and the Pokémon a tile of its
-// own above them. In rem, about as the cards below come out.
-const MAP_HEIGHT = { hoenn: 40, kanto: 48 }
+// Few places get larger cards.
 const listSize = computed(() => {
   const ways = encList.value.reduce((sum, { methods }) => sum + methods.length, 0)
-  const isSparse = encList.value.length <= 2 && ways <= 3
-  const [place, way] = isSparse ? [6, 6] : [4, 3.5]
   const cards = encList.value.length + specialNotes.value.length
-  const height = place * cards + way * ways
-  const left = MAP_HEIGHT[region.value] - height
   return {
-    isSparse,
+    isSparse: encList.value.length <= 2 && ways <= 3,
     perLine: Math.ceil(cards / Math.ceil(cards / 3)), // below the map: three at most, and no card alone in its line if it can be
-    spriteBox: left >= 22 ? 256 : left >= 18 ? 192 : left >= 11 ? 128 : null,
   }
 })
+
+// The map gives its height to the column beside it. What the cards leave of it is for a tile of the Pokémon, whose sprite is as
+// large as there is room for. How many lines a note or a chance takes depends on the width of the column, so it is measured.
+const columnEl = ref(null)
+const listEl = ref(null)
+const spriteBox = ref(null) // null: no room for a tile, the cards share the whole height
+const TILE_REST = 5.375 // rem: the title of the tile, the space around it and the gap to the list
+
+/** The height that a card needs. A list without a tile stretches it, so what counts is what is in it. */
+function heightOf(card) {
+  const { paddingTop, paddingBottom } = getComputedStyle(card)
+  const { top } = card.firstElementChild.getBoundingClientRect()
+  return card.lastElementChild.getBoundingClientRect().bottom - top + parseFloat(paddingTop) + parseFloat(paddingBottom)
+}
+function fitTile() {
+  const cards = [...listEl.value.children]
+  const list = cards.reduce((sum, card) => sum + heightOf(card), parseFloat(getComputedStyle(listEl.value).rowGap) * (cards.length - 1))
+  const rest = TILE_REST * parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const { clientWidth, clientHeight } = columnEl.value
+  spriteBox.value = [256, 192, 128].find((box) => box <= clientWidth && box + rest <= clientHeight - list) ?? null
+}
+// Neither the column nor what is in the cards changes with the tile, so the answer cannot ask the question again.
+const observer = new ResizeObserver(() => { if (columnEl.value) fitTile() })
+watch([columnEl, encList, specialNotes], () => {
+  observer.disconnect()
+  if (!columnEl.value) return
+  for (const el of [columnEl.value, ...listEl.value.querySelectorAll('.place > *')]) observer.observe(el)
+  fitTile()
+}, { flush: 'post' })
+onBeforeUnmount(() => observer.disconnect())
 
 // --- how to get it when it is not wild in this game ---
 const isWild = computed(() => encList.value.length > 0)
@@ -236,22 +259,22 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
 
         <!-- beside the map it is as high as the map, whatever is in it -->
         <div class="relative min-w-0">
-          <div class="flex flex-col gap-2.5 lg:gap-3.5" :class="hasMap ? 'xl:absolute xl:inset-0' : 'lg:flex-row lg:*:flex-1'">
+          <div ref="columnEl" class="flex flex-col gap-2.5 lg:gap-3.5" :class="hasMap ? 'xl:absolute xl:inset-0' : 'lg:flex-row lg:*:flex-1'">
             <div
-              v-if="!hasMap || listSize.spriteBox"
+              v-if="!hasMap || spriteBox"
               class="flex items-center gap-x-5 rounded-[10px] on-tile px-4 py-3 lg:px-6.5"
               :class="hasMap ? 'max-xl:hidden min-h-0 flex-1 flex-col justify-center gap-y-3.5 overflow-hidden text-center' : 'flex-wrap gap-y-2'"
               :style="tileColor(ownRow)"
             >
-              <GameSprite v-if="ownRow" :set="cartridge(game).spriteSet" :slug="ownRow.slug" :box="hasMap ? listSize.spriteBox : 128" />
+              <GameSprite v-if="ownRow" :set="cartridge(game).spriteSet" :slug="ownRow.slug" :box="hasMap ? spriteBox : 128" />
               <p class="@container" :class="hasMap ? 'w-full' : 'min-w-0 flex-[1_1_6.5rem]'">
-                <span class="title-fit block font-display text-balance [--max:2.125rem]" :class="hasMap ? '' : 'lg:[--max:2.5rem]'" :style="{ '--em': wordEm(placeCount) }">{{ placeCount }}</span>
+                <span class="title-fit block font-display text-balance [--max:2.125rem]" :class="hasMap ? '' : 'lg:[--max:2.5rem]'" :style="{ '--em': hasMap ? lineEm(placeCount) : wordEm(placeCount) }">{{ placeCount }}</span>
               </p>
             </div>
 
-            <!-- a list that scrolls says how much there is -->
-            <p v-if="hasMap && encList.length > 2" class="text-base leading-tight font-semibold" :class="listSize.spriteBox ? 'xl:hidden' : ''">{{ placeCount }}</p>
-            <ul class="places scrollbar-thin" :class="[hasMap ? 'beside-map' : '', { sparse: listSize.isSparse, grows: !listSize.spriteBox }]" :style="{ '--per-line': listSize.perLine }">
+            <!-- without the tile above it the list says how much there is; below the map only one that may scroll -->
+            <p v-if="hasMap && !spriteBox" class="text-base leading-tight font-semibold" :class="encList.length > 2 ? '' : 'max-xl:hidden'">{{ placeCount }}</p>
+            <ul ref="listEl" class="places scrollbar-thin" :class="[hasMap ? 'beside-map' : '', { sparse: listSize.isSparse, grows: !spriteBox }]" :style="{ '--per-line': listSize.perLine }">
               <li v-for="s in specialNotes" :key="s.note" class="place">
                 <p class="name font-display">{{ t('pokemon.where.special') }}</p>
                 <p class="mt-1.5 text-base leading-normal text-pretty">{{ s.note }}</p>
