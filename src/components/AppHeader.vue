@@ -10,6 +10,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useNavLinks } from '../composables/useNavLinks'
 import { cartridge } from '../lib/cartridges'
+import { reloadWhenOnline } from '../lib/lostChunk'
 import { usePrefsStore } from '../stores/prefs'
 import GameCover from './GameCover.vue'
 import Icon from './ui/Icon.vue'
@@ -30,14 +31,21 @@ const game = computed(() => cartridge(shown.value.params.game ?? prefs.version))
 const chip = computed(() => game.value && t('switcher.chip', { game: game.value.name }))
 
 // The window of the games is not a part of the first screen: its code comes after the first page, or with an earlier click.
+// It is asked for once: a load that failed stays failed.
 const GameSwitcher = shallowRef(null)
 const switching = ref(false)
-async function loadSwitcher() {
-  GameSwitcher.value ??= (await import('./GameSwitcher.vue')).default
+let switcherCode
+function loadSwitcher() {
+  switcherCode ??= import('./GameSwitcher.vue').then((module) => { GameSwitcher.value = module.default })
+  return switcherCode
 }
-router.isReady().then(loadSwitcher).catch(() => {}) // no network: the click tries again
+router.isReady().then(loadSwitcher).catch(() => {}) // no network: the click loads the page anew
 async function openSwitcher() {
-  await loadSwitcher()
+  try {
+    await loadSwitcher()
+  } catch {
+    return reloadWhenOnline()
+  }
   await nextTick() // it has to be on the page before it opens
   switching.value = true
 }

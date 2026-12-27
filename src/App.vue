@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
 import { cartridge } from './lib/cartridges'
+import { reloadWhenOnline } from './lib/lostChunk'
 import { onPageAfterEnter, onPageEnter } from './lib/pageTransition'
 import { pageKey } from './router'
 
@@ -17,15 +18,21 @@ const router = useRouter()
 const mainEl = ref(null)
 
 // The search is not a part of the first screen: its code comes right after the first page, so that it is there for whoever
-// presses ⌘K and types at once, or with an earlier opening.
+// presses ⌘K and types at once, or with an earlier opening. It is asked for once: a load that failed stays failed.
 const SearchPalette = shallowRef(null)
 const paletteOpen = ref(false)
-async function loadPalette() {
-  SearchPalette.value ??= (await import('./components/SearchPalette.vue')).default
+let paletteCode
+function loadPalette() {
+  paletteCode ??= import('./components/SearchPalette.vue').then((module) => { SearchPalette.value = module.default })
+  return paletteCode
 }
-router.isReady().then(loadPalette).catch(() => {}) // no network: the next opening tries again
+router.isReady().then(loadPalette).catch(() => {}) // no network: the next opening loads the page anew
 watch(paletteOpen, (open) => {
-  if (open) loadPalette().catch(() => (paletteOpen.value = false))
+  if (!open) return
+  loadPalette().catch(() => {
+    paletteOpen.value = false
+    reloadWhenOnline()
+  })
 })
 
 // Pages with `meta.titleKey` get "<title> · <game> — KUBADEX", those without a game "<title> — KUBADEX"; a page without the
