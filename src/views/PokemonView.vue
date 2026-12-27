@@ -313,7 +313,8 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
     <!-- HERO -->
     <section class="on-stripes" :class="{ 'flex min-h-svh flex-col': failed || !page }">
       <div class="wrap pt-2 pb-7 sm:pb-10 lg:pt-4.5 lg:pb-15" :class="{ 'flex flex-1 flex-col': failed || !page }">
-        <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="-mx-[8px] flex min-h-12 items-center justify-between gap-2">
+        <!-- over the name: its letters are higher than its line, and their invisible part would take the clicks -->
+        <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="relative z-1 -mx-[8px] flex min-h-12 items-center justify-between gap-2">
           <template v-for="{ key, card, icon } in siblings" :key="key">
             <RouterLink
               v-if="card"
