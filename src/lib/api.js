@@ -76,6 +76,10 @@ export const loadEntry = (slug) => load(`data/v2/pokemon/${slug}.json`)
 export const loadFrames = (set, shiny = false) => load(`media/v2/sets/${set}${shiny ? '-shiny' : ''}.json`)
 export const loadAbilityNames = () => load('data/v2/text/en/abilities.json')
 export const loadAbilityEffects = () => load('data/v2/text/en/ability-effects.json')
+/** `{ slug: name }`; the evolution tree asks for them when a way in it names one. */
+export const loadItemNames = () => load('data/v2/text/en/items.json')
+export const loadLocationNames = () => load('data/v2/text/en/locations.json')
+export const loadMoveNames = () => load('data/v2/text/en/moves.json')
 
 /** The artwork of a Pokémon or form, by the slug of its row. */
 export const artUrl = (slug) => `${import.meta.env.BASE_URL}media/v2/art/${slug}.avif`
