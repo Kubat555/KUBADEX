@@ -24,8 +24,9 @@ const tabs = computed(() => [
   { name: 'more', icon: 'more' },
 ].filter(({ name }) => !['map', 'bosses'].includes(name) || tools.value.includes(name)))
 
-// the entries without a tab of their own are in "More"; a page of none, the 404, marks nothing
-const isInMore = (name) => name in to.value && !tabs.value.some((tab) => tab.name === name)
+// The entries without a tab of their own are in "More". A page of none, the 404, marks nothing, nor does the home page: it is
+// where the visitor starts, not a page that was chosen in "More".
+const isInMore = (name) => name !== 'home' && name in to.value && !tabs.value.some((tab) => tab.name === name)
 const chosen = computed(() => (props.more || isInMore(section.value) ? 'more' : section.value))
 
 const LOOK = 'flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1 text-[0.78125rem] leading-none font-semibold focus-visible:-outline-offset-3'
