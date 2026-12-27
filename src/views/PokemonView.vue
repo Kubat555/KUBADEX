@@ -41,11 +41,26 @@ const { t, locale } = useI18n()
 // The page on screen stays (dimmed, aria-busy) while the next one loads. Every load gets a number and only the
 // latest one may write, so flipping fast with ←/→ always ends on the entry the URL names, whatever order the answers come in.
 const rows = shallowRef(null)
+const dexes = shallowRef(null) // { game, list }: the regional dexes of the game, from loadDexes(); they come with the rows
 const page = shallowRef(null) // what is on screen: loadPage() of one row in one game, so that all of it belongs together
 const effects = shallowRef(null) // texts of all abilities
 const loading = ref(false)
 const failed = ref(false)
 let lastRequest = 0
+
+/** `[{ dex, file }]`, the default one first; none for National. */
+function loadDexes(game) {
+  const slugs = game === 'national' ? [] : cartridge(game).dexes
+  return Promise.all(slugs.map(async (dex) => ({ dex, file: await loadDex(dex) })))
+}
+
+/** The dex that the page names, the first one with the species, and its number there: `{ dex, file, number }` or undefined. */
+function regionalOf(species, list) {
+  for (const { dex, file } of list) {
+    const entry = file.find(([id]) => id === species)
+    if (entry) return { dex, file, number: entry[1] }
+  }
+}
 
 // What the address names: { row }, { notInGame: row }, null = no such Pokémon; undefined until the rows are loaded.
 const found = computed(() => (rows.value ? pickRow(rows.value, props.game, props.slug, props.form) : undefined))
@@ -58,11 +73,12 @@ async function load({ retry = false } = {}) {
   if (!retry) failed.value = false // a retry keeps the error screen (its button busy) until the answer comes
   preloadArt()
   try {
-    const all = await loadRows()
+    const [all, list] = await Promise.all([loadRows(), loadDexes(game)])
     if (!isLatest()) return
     rows.value = all
+    dexes.value = { game, list }
     const row = found.value?.row
-    const next = row ? await loadPage(row, game) : null
+    const next = row ? await loadPage(row, game, list) : null
     if (!isLatest()) return
     page.value = next
     failed.value = false
@@ -78,25 +94,22 @@ watch([() => props.game, () => props.slug, () => props.form], () => load(), { im
 const retry = () => load({ retry: true })
 
 /** Everything the page shows at once, so that it does not grow afterwards. */
-async function loadPage(row, game) {
-  const { dexes, spriteSet } = cartridge(game)
-  const regional = game === 'national' ? [] : dexes // the default one is the first
-  const [entry, abilityNames, shinyFrames, v1, movedex, ...dexFiles] = await Promise.all([
+async function loadPage(row, game, dexesOfGame) {
+  const { spriteSet } = cartridge(game)
+  const [entry, abilityNames, shinyFrames, v1, movedex] = await Promise.all([
     loadEntry(row.slug),
     loadAbilityNames(),
     spriteSlot(spriteSet).hasShiny ? loadFrames(spriteSet, true).catch(() => null) : null, // the page is fine without sprites
     hasTools(game) ? loadPokemon(row.species) : null,
     hasTools(game) ? loadMoves() : null,
-    ...regional.map(loadDex),
   ])
-  const numbers = dexFiles.map((file, i) => ({ dex: regional[i], number: file.find(([species]) => species === row.species)?.[1] }))
   return {
     game,
     row,
     entry,
     abilityNames,
     hasShiny: Boolean(shinyFrames?.frames[row.slug]),
-    regional: numbers.find(({ number }) => number !== undefined), // Unova starts at 0
+    regional: regionalOf(row.species, dexesOfGame),
     v1: v1 && (row.isDefault ? v1 : { ...v1, training: { ...v1.training, evYield: evYieldOf(entry) } }),
     movedex,
   }
@@ -187,9 +200,16 @@ const forms = computed(() => {
   return [...byLabel.values()]
 })
 
-// --- previous / next: from the requested entry, so a held arrow key keeps going while entries load ---
-const cards = computed(() => (rows.value ? dexList(eraRows(rows.value, props.game), props.game, null) : []))
-const position = computed(() => cards.value.findIndex(({ number }) => number === found.value?.row?.species))
+// --- previous / next ---
+// The cards of the grid, in the order and with the numbers of the dex that the page names; by National number where it names
+// none. From the requested entry, so a held arrow key keeps going while entries load. There are no arrows until the dexes of
+// the game are loaded: those of the game before would lead back to it.
+const species = computed(() => found.value?.row?.species)
+const dexFile = computed(() => regionalOf(species.value, dexes.value?.list ?? [])?.file ?? null)
+const cards = computed(() => (
+  dexes.value?.game === props.game ? dexList(eraRows(rows.value, props.game), props.game, dexFile.value) : []
+))
+const position = computed(() => cards.value.findIndex(({ row }) => row.species === species.value))
 const prev = computed(() => cards.value[position.value - 1])
 const next = computed(() => (position.value === -1 ? undefined : cards.value[position.value + 1]))
 const cardPath = ({ row }) => pokemonPath(props.game, row)
@@ -233,7 +253,7 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
 
   <div v-else class="space-y-5">
     <!-- prev / next -->
-    <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="flex items-center justify-between">
+    <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="flex min-h-8 items-center justify-between">
       <RouterLink
         v-if="prev" :to="cardPath(prev)" :aria-label="t('pokemon.prev', { n: dexNo(prev.number) })"
         class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-muted transition-colors duration-(--dur-1) hover:text-ink"
@@ -270,12 +290,12 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
         <div aria-hidden="true" class="absolute inset-x-0 top-0 flex h-1">
           <span v-for="ty in page.row.types" :key="ty" class="flex-1" :style="{ background: `var(--color-type-${ty})` }"></span>
         </div>
-        <!-- the dex number as a graphic: big pixel digits in the type colour with a hard pixel shadow -->
+        <!-- the number in the dex of the game as a graphic: big pixel digits in the type colour with a hard pixel shadow -->
         <div
           aria-hidden="true"
           class="pointer-events-none absolute top-5 right-5 hidden select-none font-display text-[64px] leading-none sm:block lg:top-7 lg:right-8 lg:text-8xl"
           :style="{ color: 'color-mix(in srgb, var(--t) 30%, transparent)', textShadow: '4px 4px 0 color-mix(in srgb, var(--t) 12%, transparent)' }"
-        >{{ dexNo(page.row.species) }}</div>
+        >{{ dexNo(page.regional?.number ?? page.row.species) }}</div>
 
         <div class="relative grid gap-6 lg:grid-cols-[280px_1fr]">
           <!-- artwork, game sprite, cry -->
