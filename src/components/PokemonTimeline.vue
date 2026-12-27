@@ -78,12 +78,12 @@ watch(() => props.stops, (stops) => {
   chosen.value = here === -1 ? stops.length - 1 : here
 }, { immediate: true })
 
-// On a stop ← and → go through time, not to the next Pokémon as elsewhere on the page.
+// On a stop ← and → go through time, not to the next Pokémon as elsewhere on the page. `to` is the stop beside the one with the
+// focus: that is not always the chosen one, Tab goes through all of them.
 const track = ref(null)
-function onArrow(event, step) {
+function onArrow(event, to) {
   if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
   event.preventDefault()
-  const to = chosen.value + step
   if (!props.stops[to]) return
   chosen.value = to
   track.value.children[to].querySelector('button').focus()
@@ -166,8 +166,8 @@ const places = computed(() => {
             :aria-pressed="i === chosen"
             class="group flex w-full cursor-pointer flex-col rounded-lg text-center"
             @click="chosen = i"
-            @keydown.left="onArrow($event, -1)"
-            @keydown.right="onArrow($event, 1)"
+            @keydown.left="onArrow($event, i - 1)"
+            @keydown.right="onArrow($event, i + 1)"
           >
             <span class="w-full px-1 min-[90rem]:px-1.75">
               <span
