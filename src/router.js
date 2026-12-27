@@ -142,7 +142,7 @@ const router = createRouter({
     },
     {
       // no titleKey: the entry page sets its title itself (and its own 404 / error title)
-      path: `${GAME}/pokemon/:slug`,
+      path: `${GAME}/pokemon/:slug([a-z0-9-]+)`, // with a capital letter it goes to the 404 below, which lower-cases it
       name: 'pokemon',
       component: () => import('./views/PokemonView.vue'),
       props: ({ params, query }) => ({ ...params, form: first(query.form) }),
