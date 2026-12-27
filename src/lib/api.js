@@ -151,6 +151,20 @@ function readLearners(list) {
   return learners
 }
 
+const V1_METHODS = { level: 'level-up', machine: 'machine', egg: 'egg', tutor: 'tutor', other: 'light-ball-egg' }
+
+/** The moves of one Pokémon or form in a version group like `moves` of a v1 file, which knows no form: `[{ name, learn }]`. */
+export async function loadMovesOf(id, vg) {
+  const learners = await loadLearners(vg)
+  return Object.entries(learners).flatMap(([name, lists]) => {
+    const ways = Object.entries(lists).flatMap(([method, list]) => {
+      const own = list.find((learner) => learner.id === id)
+      return own ? (own.levels ?? [0]).map((level) => [V1_METHODS[method], level]) : []
+    })
+    return ways.length ? [{ name, learn: { [vg]: ways } }] : []
+  })
+}
+
 /** The encounters of a game by area, `{ areas, enc }`: lib/encounters.js reads them. */
 export const loadLocations = (game) => load(`data/v2/locations/${game}.json`)
 
