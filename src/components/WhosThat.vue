@@ -90,13 +90,14 @@ watch(pool, (list) => {
 })
 
 const guess = ref('')
-const wrongShake = ref(0) // increments to retrigger the shake animation
+const input = ref(null)
+const isShaking = ref(false) // after a wrong guess, until the animation ends
 const guessMsg = ref('') // i18n key of the answer to the last wrong guess, so it follows a language switch
 
 function clearGuess() {
   guess.value = ''
   guessMsg.value = ''
-  wrongShake.value = 0
+  isShaking.value = false
 }
 
 // a tab left open and shown again on a later day moves on to that day's pick
@@ -166,8 +167,9 @@ function submitGuess() {
   const known = pool.value.some((p) => isGuessCorrect(guess.value, p))
   guessMsg.value = known ? 'wtp.wrong' : 'wtp.unknown'
   updatePuzzle({ misses: misses.value + 1 })
-  wrongShake.value++
+  isShaking.value = true
   guess.value = ''
+  input.value.focus() // also after a press on the button: on a phone the keyboard stays open for the next guess
 }
 
 function giveUp() {
@@ -242,9 +244,10 @@ const brokenArt = ref(null) // slug of the picture that did not come: a question
 
         <!-- unsolved: the quiz -->
         <template v-else-if="!revealed">
-          <form :key="wrongShake" class="flex w-full flex-wrap items-center gap-x-5 gap-y-1" :class="wrongShake ? 'shake' : ''" @submit.prevent="submitGuess">
+          <form class="flex w-full flex-wrap items-center gap-x-5 gap-y-1" :class="{ shake: isShaking }" @animationend="isShaking = false" @submit.prevent="submitGuess">
             <div class="flex w-full max-w-full gap-2.5 sm:w-auto">
               <input
+                ref="input"
                 v-model="guess"
                 type="text"
                 autocomplete="off"
@@ -257,7 +260,7 @@ const brokenArt = ref(null) // slug of the picture that did not come: a question
             <button v-if="misses >= 3" type="button" class="min-h-11 cursor-pointer text-base font-semibold underline underline-offset-3" @click="giveUp">{{ t('wtp.giveUp') }}</button>
           </form>
           <div class="flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2.5 text-base font-semibold">
-            <p v-if="guessMsg" :key="`msg-${wrongShake}`" role="alert" class="text-(--wrong)">{{ t(guessMsg) }}</p>
+            <p v-if="guessMsg" :key="`msg-${misses}`" role="alert" class="text-(--wrong)">{{ t(guessMsg) }}</p>
             <p v-else-if="!misses" class="text-(--quiet)">{{ t('wtp.range') }}</p>
             <div v-if="misses >= 1" class="flex flex-wrap items-center gap-2">
               <span class="text-(--quiet)">{{ t('wtp.hint') }}</span>

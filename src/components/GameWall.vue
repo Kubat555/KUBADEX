@@ -41,11 +41,11 @@ const platformText = ([one, other]) =>
       :aria-label="numeral ? undefined : t('shelf.all')"
     >
       <h3 v-if="numeral" :id="`${id}-${numeral}`" class="@container relative aspect-square w-full self-start overflow-hidden rounded-[5px] bg-control">
-        <!-- cqi: "Game Boy Advance" keeps to two lines and the numeral above it to the tile, whatever the font of the browser -->
-        <span class="flex h-full flex-col justify-between p-[8cqi] @min-[120px]:p-3.5">
+        <!-- cqi: a console keeps to two lines and the numeral above it to the tile, whatever the font of the browser -->
+        <span class="flex h-full flex-col justify-between p-[8cqi] @min-[120px]:p-[14px]">
           <span class="sr-only">{{ t('shelf.generation', { n: numeral }) }}</span>
-          <span aria-hidden="true" class="font-display text-[min(5.75rem,54cqi,105cqi-34px)] leading-[0.8] text-accent @min-[120px]:text-[min(5.75rem,61cqi)]">{{ numeral }}</span>
-          <span class="text-[min(0.875rem,17cqi)] leading-[1.2] font-semibold">{{ platformText(platforms) }}</span>
+          <span aria-hidden="true" class="font-display text-[min(5.75rem,46cqi,105cqi-34px)] leading-[0.8] text-accent @min-[120px]:text-[min(5.75rem,61cqi,105cqi-64px)]">{{ numeral }}</span>
+          <span class="text-[min(0.8125rem,17cqi)] leading-[1.2] font-semibold @min-[120px]:text-[min(0.875rem,12.5cqi)]">{{ platformText(platforms) }}</span>
         </span>
       </h3>
       <ul class="contents">

@@ -2,11 +2,11 @@
 // The head of a page: a band of the game's colour as wide as the window, with a huge title and a Pokémon that looks out of it.
 // Slots: the text under the title (default), `below` it (the tabs of a list), `side`: at the right end from 1024px, on narrower
 // screens under everything else (the covers of the games, a field).
-import { ref } from 'vue'
+import { onActivated, ref, watch } from 'vue'
 import { artUrl } from '../../lib/api'
 import { wordEm } from '../../lib/titleSize'
 
-defineProps({
+const props = defineProps({
   title: { type: String, required: true },
   art: { type: String, default: null }, // slug of a Pokémon or a form
   /**
@@ -16,13 +16,16 @@ defineProps({
   artClass: { type: String, default: null },
 })
 
-const broken = ref(null) // the picture that did not load: the band is whole without it
+const isBroken = ref(false) // the picture did not load: the band is whole without it
+const tryAgain = () => { isBroken.value = false }
+watch(() => props.art, tryAgain)
+onActivated(tryAgain) // a page that is kept is shown anew
 </script>
 
 <template>
   <section class="on-stripes relative">
     <!-- Only the picture is cut off by the band: a list that opens from a field in it hangs over the page. -->
-    <div v-if="art && art !== broken" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-clip">
+    <div v-if="art && !isBroken" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-clip">
       <div class="wrap relative h-full">
         <img
           :src="artUrl(art)"
@@ -33,7 +36,7 @@ const broken = ref(null) // the picture that did not load: the band is whole wit
           :class="artClass ?? ($slots.side
             ? 'top-3 -right-7 w-44 sm:right-6 sm:w-60 lg:max-xl:hidden xl:top-5 xl:right-122 xl:w-72 min-[90rem]:top-4 min-[90rem]:right-134 min-[90rem]:w-95'
             : 'top-3 -right-7 w-44 sm:right-6 sm:w-60 lg:top-4 lg:right-16 lg:w-80 xl:right-22 xl:w-95')"
-          @error="broken = art"
+          @error="isBroken = true"
         />
       </div>
     </div>
