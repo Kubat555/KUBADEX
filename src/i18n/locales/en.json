@@ -18,17 +18,9 @@
     "settings": "Settings",
     "more": "More",
     "main": "Main menu",
-    "skip": "Skip to content",
-    "short": {
-      "pokedex": "Dex",
-      "compare": "Compare"
-    }
+    "skip": "Skip to content"
   },
   "home": {
-    "title": "Time",
-    "accent": "Machine",
-    "lead": "Pick a game and the whole site becomes its Pokédex: its Pokémon, numbers, types and sprites.",
-    "continue": "Continue",
     "yourGame": "Your game",
     "yourDex": "Your Pokédex",
     "dex": "{dex}, {n} Pokémon.",
@@ -120,14 +112,12 @@
   },
   "pokedex": {
     "found": "none found | {n} found | {n} found",
-    "count": "{n} Pokémon",
     "inGame": "All in this game",
     "search": "Search by name or number",
     "searchPlaceholder": "Name or number",
     "random": "Random",
     "randomHint": "Open a random Pokémon",
     "filters": "Filters",
-    "dex": "Dex",
     "sort": "Sort",
     "sortId": "Number",
     "sortName": "Name",
@@ -199,7 +189,6 @@
       "kanto": "Kanto",
       "hoenn": "Hoenn"
     },
-    "gameScope": "Game — applies to the whole page",
     "flavorFrom": "Text from {game}.",
     "height": "Height",
     "weight": "Weight",
@@ -221,12 +210,10 @@
     "matchups": {
       "weak": "Weak",
       "resist": "Resists",
-      "immune": "Immune",
-      "neutral": "Takes neutral damage from every type."
+      "immune": "Immune"
     },
     "evolution": {
       "special": "Special condition",
-      "notInDex": "Not in Gen 3 games",
       "how": {
         "level": "Level {n}",
         "levelUp": "Level up",
@@ -361,14 +348,11 @@
       "same": "Stats and weaknesses stay the same",
       "nothing": "Nothing new since {game}"
     },
-    "soon": "Evolutions and moves are coming here later.",
     "notInGame": "{name} is not in {game}",
     "openNational": "Open in National",
     "category": "Category"
   },
   "moves": {
-    "title": "Movedex",
-    "subtitle": "Every Gen 3 move — pick one to see every Pokémon that learns it.",
     "search": "Name of a move",
     "placeholder": "Name of a move",
     "classFilter": "Class",
@@ -386,10 +370,7 @@
     "power": "Power",
     "accuracy": "Accuracy",
     "pp": "PP",
-    "learners": "{n} learner | {n} learners",
     "lv": "Lv {n}",
-    "selectTitle": "Select a move",
-    "selectHint": "to see who learns it in {game}",
     "nobody": "Nobody learns it in {game}.",
     "empty": "Nothing matches",
     "emptyHint": "Try another name or reset the filters.",
@@ -412,18 +393,11 @@
     }
   },
   "map": {
-    "title": "Map",
-    "accent": "Explorer",
-    "subtitle": "Pick any place to see every wild Pokémon there, per version.",
     "places": "Places",
     "offMap": "Not on the map",
-    "selectTitle": "Select a location",
     "selectHint": "Pick a town, a route, a cave or a forest to see its wild Pokémon.",
     "none": "Nothing wild here in {game}",
-    "encounter": "Lv {lv} · {chance}%",
-    "upTo": "up to {chance}%",
     "upToArea": "up to {chance}%, {area}",
-    "tipHint": "Click for encounters",
     "legend": {
       "city": "Town",
       "route": "Route",
@@ -440,7 +414,6 @@
     "version": "{game}, {n}",
     "level": "Lv {lv}",
     "chance": "{n}%",
-    "mon": "{name}, {way}, Lv {lv}, {chance}%",
     "legendTitle": "Legend",
     "versionLabel": "Version",
     "atMost": "up to",
@@ -448,16 +421,9 @@
     "mainArea": "main"
   },
   "bosses": {
-    "title": "Gyms",
-    "accent": "& League",
-    "subtitle": "Every boss battle of {game} in order — teams, levels and what to bring.",
     "gyms": "Gym leaders",
-    "league": "Elite Four & Champion",
     "bring": "Bring",
-    "lv": "Lv {n}",
     "role": {
-      "gymLeader": "Gym Leader",
-      "gymLeaders": "Gym Leaders",
       "eliteFour": "Elite Four",
       "champion": "Champion"
     },
@@ -468,21 +434,15 @@
     "level": "Level {n}"
   },
   "ev": {
-    "title": "EV",
-    "accent": "Hotspots",
-    "subtitle": "Best places to grind effort values — ranked by expected EVs per wild encounter, computed from real encounter tables. One-time encounters are left out.",
     "stat": "Stat",
     "empty": "No good spots",
     "emptyHint": "Try another stat or another game.",
     "perEncounter": "{stat} EV per encounter",
-    "yield": "+{ev} EV · {chance}%",
-    "footnote": "Expected EVs assume one knock-out per encounter at the listed method. Macho Brace doubles the gain; Pokérus doubles it again.",
     "heading": "EV hotspots",
     "lead": "The best places to raise one stat, by effort values (EV) per wild encounter.",
     "leadShort": "The best places to raise one stat with effort values.",
     "per": "per encounter",
     "gain": "+{n} EV",
-    "mon": "{name}, +{ev} EV, {chance}%",
     "notes": {
       "once": "One knock-out per encounter, met the listed way. One-time encounters are left out.",
       "brace": "Macho Brace doubles the gain.",
@@ -490,19 +450,11 @@
     }
   },
   "compare": {
-    "title": "Compare",
-    "accent": "Pokémon",
-    "subtitle": "Put up to three side by side — stats, typing and defensive matchups.",
     "add": "Add a Pokémon",
     "addLabel": "Add a Pokémon to compare",
-    "empty": "Nothing to compare yet",
-    "emptyHint": "Pick a Pokémon above to start comparing.",
     "remove": "Remove {name}",
-    "measures": "{h} m · {w} kg",
-    "radar": "Stat radar",
     "baseStats": "Base stats",
     "damageTaken": "Damage taken",
-    "vs": "Vs",
     "lead": "Up to three Pokémon side by side.",
     "count": "{n} of {max}",
     "placeholder": "Name or number",
@@ -516,12 +468,7 @@
     }
   },
   "team": {
-    "title": "Team",
-    "accent": "Builder",
-    "subtitle": "Build a party of six, then check its type coverage before the Elite Four.",
     "clear": "Clear all",
-    "slot": "Slot {n}",
-    "add": "Add…",
     "addLabel": "Add a Pokémon to slot {n}",
     "remove": "Remove {name}",
     "empty": "Your team is empty",
@@ -531,15 +478,8 @@
     "noStab": "No strong attack against",
     "defense": "Defensive coverage",
     "defenseHint": "How hard each type of attack hits each member.",
-    "col": {
-      "attack": "Attack",
-      "weak": "Weak",
-      "resist": "Resist / immune"
-    },
     "availability": "Where to find them",
     "availabilityHint": "Caught, evolved or received in that game. Evolving by a trade counts, other trades do not.",
-    "available": "{name} — available",
-    "unavailable": "{name} — not obtainable here (trade required)",
     "lead": "Six Pokémon against every type of attack.",
     "placeholder": "Name or number",
     "noStabHint": "None of the team’s own types does ×2 to these.",
@@ -591,7 +531,6 @@
     "loadFailedHint": "Check your connection and try again."
   },
   "search": {
-    "button": "Search…",
     "label": "Search for a Pokémon or a game",
     "placeholder": "Name, number or game",
     "hint": "Try: pikachu, #025, mega charizard, Emerald",

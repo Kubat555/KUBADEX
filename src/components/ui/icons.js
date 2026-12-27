@@ -14,7 +14,6 @@ export const ICONS = {
     line: `M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z${[[9, 9], [15, 15], [15, 9], [9, 15]].map(([x, y]) => circle(x, y, 0.8)).join('')}`,
   },
   flame: { line: 'M12.5 2.5c.4 3.6 5.5 6 5.5 11.5a6 6 0 0 1-12 0c0-2.6 1.2-4.4 2.6-5.7.1 1.7.8 2.8 1.9 3.4-.4-3.2.3-6.5 2-9.2z' },
-  warn: { line: 'M12 4L2.5 20h19zM12 10.5V14M12 17v.01' },
   sparkle: { fill: 'M12 1.5c.9 6 4.5 9.6 10.5 10.5-6 .9-9.6 4.5-10.5 10.5-.9-6-4.5-9.6-10.5-10.5 6-.9 9.6-4.5 10.5-10.5z' },
   'arrow-left': { line: 'M20 12H4M10 6l-6 6 6 6' },
   'arrow-right': { line: 'M4 12h16M14 6l6 6-6 6' },
@@ -26,7 +25,6 @@ export const ICONS = {
   swords: { line: 'M4 4l11 11M20 4L9 15M6 14l4 4M18 14l-4 4M4 20l3-3M20 20l-3-3' },
   more: { line: [5, 12, 19].map((x) => circle(x, 12, 1)).join('') },
   settings: { line: `M4 7h9M19 7h1M4 17h1M11 17h9${circle(16, 7, 2.6)}${circle(8, 17, 2.6)}` },
-  cartridge: { line: 'M6 3h12v14l-2 4H8l-2-4zM9.5 7h5v5h-5z' },
 
   // the signs of the map: kinds of places and ways to meet a Pokémon. Filled, so that they can be read at 14px
   city: { fill: 'M12 2.5L22.5 12H19v9.5h-4.5V15h-5v6.5H5V12H1.5z' },

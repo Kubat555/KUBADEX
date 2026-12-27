@@ -67,14 +67,13 @@ const bestArea = ({ area }) => area || t('pokemon.where.mainArea')
 
 /** The lines of a place in the map. Its levels are those of all areas, so the chance of the best one is a line of its own. */
 function linesOf(way) {
-  const icon = METHOD_ICON_NAMES[way.method]
-  if (isTrade(way.method)) return [{ icon, text: methodLabel(way.method) }]
-  const line = { icon, text: `${methodLabel(way.method)}, ${levelsOf(way)}` }
+  if (isTrade(way.method)) return [methodLabel(way.method)]
+  const line = `${methodLabel(way.method)}, ${levelsOf(way)}`
   if (way.many) return [line, t('map.upToArea', { chance: way.chance, area: bestArea(way) })]
-  return [{ ...line, text: `${line.text}, ${fmtChance(way.chance)}` }]
+  return [`${line}, ${fmtChance(way.chance)}`]
 }
 const highlights = computed(() => Object.fromEntries(
-  encList.value.filter((e) => e.onMap).map((e) => [e.slug, { color: 'var(--color-accent)', lines: e.methods.flatMap(linesOf) }]),
+  encList.value.filter((e) => e.onMap).map((e) => [e.slug, { lines: e.methods.flatMap(linesOf) }]),
 ))
 const hasMap = computed(() => encList.value.some((e) => e.onMap)) // the roaming ones and two islands of events are on no map
 const placeCount = computed(() => t('pokemon.where.places', { n: encList.value.length, game: version.value.label }, encList.value.length))

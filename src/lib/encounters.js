@@ -138,17 +138,8 @@ export function placesOf(file, id, places) {
       region,
       onMap,
       methods: atPlace(file, slugs).flatMap(({ method, mons }) =>
-        mons.filter((mon) => mon.id === id).map(({ min, max, chance, area }) => ({
-          method, many: chanceDiffers(file, slugs, method, id), min, max, chance, area,
-        })),
+        mons.filter((mon) => mon.id === id).map(({ min, max, chance, area, varies }) => ({ method, many: varies, min, max, chance, area })),
       ),
     }
   })
-}
-
-/** Whether a Pokémon is more common in one area of a place than in another, by a method that can be repeated. */
-function chanceDiffers(file, slugs, method, id) {
-  if (!REPEATABLE_METHODS.includes(method)) return false
-  const tables = byArea(file).filter((table) => table.method === method && slugs.includes(table.area.location))
-  return new Set(tables.map(({ mons }) => mons.find((mon) => mon.id === id)?.chance ?? 0)).size > 1
 }
