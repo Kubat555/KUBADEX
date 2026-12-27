@@ -27,20 +27,20 @@ const chart = {
 
 export const effectiveness = (attacker, defender) => chart[attacker]?.[defender] ?? 1
 
-/** Defensive multipliers for a pokemon's type combo: { typeName: multiplier } */
-export function defenseProfile(types) {
+/** Defensive multipliers for a pokemon's type combo: { typeName: multiplier }. `era`: a chart of type-charts.json. */
+export function defenseProfile(types, era = { types: TYPES, chart }) {
   const out = {}
-  for (const atk of TYPES) {
+  for (const atk of era.types) {
     let m = 1
-    for (const def of types) m *= effectiveness(atk, def)
+    for (const def of types) m *= era.chart[atk]?.[def] ?? 1
     out[atk] = m
   }
   return out
 }
 
 /** Group a defense profile into buckets for display. */
-export function matchupBuckets(types) {
-  const profile = defenseProfile(types)
+export function matchupBuckets(types, era) {
+  const profile = defenseProfile(types, era)
   const buckets = { 4: [], 2: [], 0.5: [], 0.25: [], 0: [] }
   for (const [t, m] of Object.entries(profile)) if (m !== 1) buckets[m]?.push(t)
   return buckets

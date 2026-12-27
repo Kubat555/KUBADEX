@@ -26,7 +26,6 @@ function load(path) {
 
 export const loadIndex = () => load('data/index.json')
 export const loadMoves = () => load('data/moves.json')
-export const loadAbilities = () => load('data/abilities.json')
 export const loadByLocation = () => load('data/encounters-by-location.json')
 export const loadLearners = () => load('data/move-learners.json')
 export const loadPokemon = (id) => load(`data/pokemon/${id}.json`)
@@ -78,3 +77,8 @@ export const loadEntry = (slug) => load(`data/v2/pokemon/${slug}.json`)
 export const loadFrames = (set, shiny = false) => load(`media/v2/sets/${set}${shiny ? '-shiny' : ''}.json`)
 export const loadAbilityNames = () => load('data/v2/text/en/abilities.json')
 export const loadAbilityEffects = () => load('data/v2/text/en/ability-effects.json')
+
+/** The artwork of a Pokémon or form, by the slug of its row. */
+export const artUrl = (slug) => `${import.meta.env.BASE_URL}media/v2/art/${slug}.avif`
+/** `cry` of the cartridge: the sound of the old games or of the new ones; `id` of the row. */
+export const gameCryUrl = (cry, id) => `${import.meta.env.BASE_URL}media/v2/cries/${cry}/${id}.mp3`

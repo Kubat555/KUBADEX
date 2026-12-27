@@ -1,11 +1,13 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, shallowRef, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { loadPokemon, loadAbilities, loadIndex, spriteUrl } from '../lib/api'
-import { speciesPath } from '../lib/paths'
+import { artUrl, loadAbilityNames, loadEntry, loadRows } from '../lib/api'
+import { eraAbilities, pickRow } from '../lib/gameDex'
+import { nameOf, sublineOf } from '../lib/names'
+import { pokemonPath } from '../lib/paths'
 import { TYPES, defenseProfile } from '../lib/typeChart'
-import { dexNo, statTotal, STAT_ORDER, fmtMult, maxDexId } from '../lib/utils'
+import { dexNo, STAT_ORDER, fmtMult } from '../lib/utils'
 import { writeJSON } from '../lib/storage'
 import TypeBadge from '../components/TypeBadge.vue'
 import PokemonPicker from '../components/PokemonPicker.vue'
@@ -14,23 +16,27 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import Icon from '../components/ui/Icon.vue'
 
-defineProps({ game: { type: String, required: true } })
+const props = defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const mons = ref([])
-const abilitydex = ref({})
+const mons = shallowRef([])
 
-// the highest valid id comes from the loaded index, not from a fixed dex size
-const maxId = ref(0)
-onMounted(async () => (maxId.value = maxDexId(await loadIndex())))
+const rows = shallowRef(null)
+onMounted(async () => (rows.value = await loadRows()))
+
+/** What the page of this species shows in the game; undefined for a number that is not of a Pokémon in it. */
+function rowOf(species) {
+  const row = rows.value?.[species - 1]
+  return row?.id === species ? pickRow(rows.value, props.game, row.speciesSlug).row : undefined
+}
 
 const ids = computed(() =>
   String(route.query.p ?? '')
     .split(',')
     .map(Number)
-    .filter((n) => n >= 1 && n <= maxId.value)
+    .filter(rowOf)
     .slice(0, 3),
 )
 
@@ -39,21 +45,27 @@ watch(ids, (list) => {
   if (route.name === 'compare') writeJSON('last-query:compare', list.length ? { p: list.join(',') } : {}, 'session')
 })
 
-// Answers are applied only for the ids they were asked for: when the ids change while a load is running
+// Answers are applied only for the ids they were asked for: when the ids or the game change while a load is running
 // (a quick add / remove, Back), the late answer is dropped, so the page always shows what the URL asks for.
 let request = 0
 const loading = ref(false)
 watch(
-  ids,
-  async (list) => {
+  [ids, () => props.game],
+  async ([list, game]) => {
     if (route.name !== 'compare') return // leaving the page: keep what is on screen
     const token = ++request
     loading.value = true
     try {
-      const [abilities, loaded] = await Promise.all([loadAbilities(), Promise.all(list.map(loadPokemon))])
+      const picked = list.map(rowOf)
+      const [abilityNames, ...entries] = await Promise.all([loadAbilityNames(), ...picked.map(({ slug }) => loadEntry(slug))])
       if (token !== request) return
-      abilitydex.value = abilities
-      mons.value = loaded
+      mons.value = picked.map((row, i) => ({
+        row,
+        stats: Object.fromEntries(STAT_ORDER.map((stat, at) => [stat, row.stats[at]])),
+        abilities: eraAbilities(entries[i], game).map(({ slug }) => abilityNames[slug]),
+        height: entries[i].height / 10, // the data count in decimetres and hectograms
+        weight: entries[i].weight / 10,
+      }))
     } finally {
       if (token === request) loading.value = false
     }
@@ -63,7 +75,7 @@ watch(
 
 // the URL names contenders: placeholders, not "nothing to compare", until they are loaded
 const asked = computed(() => Boolean(route.query.p))
-const waiting = computed(() => !mons.value.length && asked.value && (!maxId.value || loading.value))
+const waiting = computed(() => !mons.value.length && asked.value && (!rows.value || loading.value))
 
 const setIds = (list) => router.replace({ query: list.length ? { p: list.join(',') } : {} })
 const add = (id) => !ids.value.includes(id) && setIds([...ids.value, id])
@@ -86,7 +98,7 @@ const ringPoints = (f) => axes.map((a) => axisPt(a, R * f)).join(' ')
 const monPoints = (m) =>
   axes.map((a) => axisPt(a, R * Math.min(1, m.stats[a.stat] / MAX))).join(' ')
 
-const profiles = computed(() => mons.value.map((m) => defenseProfile(m.types)))
+const profiles = computed(() => mons.value.map((m) => defenseProfile(m.row.types)))
 const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
 </script>
 
@@ -110,27 +122,28 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
       <!-- contenders -->
       <div class="grid gap-4" :class="mons.length === 1 ? 'sm:grid-cols-1' : mons.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
         <section
-          v-for="(m, i) in mons" :key="m.id"
+          v-for="(m, i) in mons" :key="m.row.id"
           class="animate-fadeup relative rounded-2xl border bg-surface-1 p-4 text-center"
           :style="{ borderColor: `color-mix(in srgb, ${COLORS[i]} 45%, var(--color-line))`, animationDelay: i * 60 + 'ms' }"
         >
           <button
             type="button"
-            :aria-label="t('compare.remove', { name: m.label })"
+            :aria-label="t('compare.remove', { name: nameOf(m.row) })"
             class="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-lg text-dim transition-colors duration-(--dur-1) hover:text-dexglow active:translate-y-px"
-            @click="remove(m.id)"
+            @click="remove(m.row.species)"
           >
             <Icon name="close" />
           </button>
-          <RouterLink :to="speciesPath(game, m.name)" class="block">
-            <img :src="spriteUrl(m.id, 'art')" alt="" class="mx-auto size-28 object-contain drop-shadow-lg" />
-            <p class="num mt-1 text-sm" :style="{ color: COLORS[i] }">{{ dexNo(m.id) }}</p>
-            <p class="font-display text-2xl text-ink">{{ m.label }}</p>
+          <RouterLink :to="pokemonPath(game, m.row)" class="block">
+            <img :src="artUrl(m.row.slug)" alt="" class="mx-auto size-28 object-contain drop-shadow-lg" />
+            <p class="num mt-1 text-sm" :style="{ color: COLORS[i] }">{{ dexNo(m.row.species) }}</p>
+            <p class="font-display text-2xl text-ink">{{ nameOf(m.row) }}</p>
+            <p v-if="sublineOf(m.row)" class="text-xs text-muted">{{ sublineOf(m.row) }}</p>
           </RouterLink>
-          <div class="mt-1.5 flex justify-center gap-1"><TypeBadge v-for="ty in m.types" :key="ty" :type="ty" size="sm" /></div>
-          <p class="mt-2 text-sm text-muted">{{ m.abilities.map((a) => abilitydex[a]?.label ?? a).join(' / ') }}</p>
+          <div class="mt-1.5 flex justify-center gap-1"><TypeBadge v-for="ty in m.row.types" :key="ty" :type="ty" size="sm" /></div>
+          <p class="mt-2 text-sm text-muted">{{ m.abilities.join(' / ') }}</p>
           <p class="mt-1 text-xs text-dim tabular-nums">
-            {{ t('stats.bst') }} <span class="num text-muted">{{ statTotal(m.stats) }}</span>
+            {{ t('stats.bst') }} <span class="num text-muted">{{ m.row.bst }}</span>
             · {{ t('compare.measures', { h: m.height, w: m.weight }) }}
           </p>
         </section>
@@ -144,7 +157,7 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
             <polygon v-for="f in [1, 0.75, 0.5, 0.25]" :key="f" :points="ringPoints(f)" fill="none" stroke="var(--color-line)" stroke-width="1" />
             <line v-for="a in axes" :key="a.stat" :x1="CX" :y1="CY" :x2="CX + a.x * R" :y2="CY + a.y * R" stroke="var(--color-line)" stroke-width="1" />
             <polygon
-              v-for="(m, i) in mons" :key="m.id"
+              v-for="(m, i) in mons" :key="m.row.id"
               :points="monPoints(m)"
               :style="{ fill: `color-mix(in srgb, ${COLORS[i]} 16%, transparent)`, stroke: COLORS[i] }"
               stroke-width="1.8"
@@ -166,7 +179,7 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
             <div v-for="s in STAT_ORDER" :key="s">
               <p class="mb-1 text-xs font-semibold text-muted">{{ t(`stats.${s}`) }}</p>
               <div class="space-y-1">
-                <div v-for="(m, i) in mons" :key="m.id" class="flex items-center gap-2">
+                <div v-for="(m, i) in mons" :key="m.row.id" class="flex items-center gap-2">
                   <span class="num w-8 text-right text-sm" :class="m.stats[s] === statMax(s) && mons.length > 1 ? 'text-ink' : 'text-dim'">{{ m.stats[s] }}</span>
                   <div aria-hidden="true" class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                     <div
@@ -189,13 +202,13 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
             <thead>
               <tr class="border-b border-line text-left">
                 <th scope="col" class="eyebrow py-2 pr-3">{{ t('compare.vs') }}</th>
-                <th v-for="(m, i) in mons" :key="m.id" scope="col" class="py-2 pr-3 font-display text-base font-normal uppercase" :style="{ color: COLORS[i] }">{{ m.label }}</th>
+                <th v-for="(m, i) in mons" :key="m.row.id" scope="col" class="py-2 pr-3 font-display text-base font-normal uppercase" :style="{ color: COLORS[i] }">{{ nameOf(m.row) }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="ty in TYPES" :key="ty" class="border-b border-line/40">
                 <th scope="row" class="py-2 pr-3 text-left font-normal"><TypeBadge :type="ty" size="sm" /></th>
-                <td v-for="(m, i) in mons" :key="m.id" class="py-2 pr-3">
+                <td v-for="(m, i) in mons" :key="m.row.id" class="py-2 pr-3">
                   <span
                     class="num inline-block rounded px-1.5 py-0.5 text-base"
                     :class="profiles[i][ty] > 1 ? 'bg-bad/12 text-bad' : profiles[i][ty] === 0 ? 'bg-immune/12 text-immune' : profiles[i][ty] < 1 ? 'bg-good/12 text-good' : 'text-dim'"
