@@ -331,7 +331,7 @@
       "damageNormal": "{types} does normal damage now | {types} do normal damage now",
       "forms": "Comes in {n} forms",
       "mega": "Mega Evolution",
-      "megaXY": "Two Mega Evolutions, X and Y",
+      "megaXY": "Two Mega Evolutions, X and\u00a0Y",
       "megaMany": "{n} Mega Evolutions",
       "megaNew": "New: {forms}",
       "megaGone": "Mega Evolution is gone | Mega Evolutions are gone",
