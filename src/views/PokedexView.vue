@@ -140,17 +140,18 @@ function goRandom() {
 }
 
 // ---- the grid: only the rows in view ----
-const GAP = 12 // `gap-3` between the cards
+const rem = ref(16) // the font size of the page, measured by useWindowRows
+const gapPx = computed(() => Math.round(0.75 * rem.value)) // between the rows, like `gap-x-3` between the columns
 // The line for the form is there if any card before the filters needs it, so a filter does not change the height of the cards.
 const hasSubline = computed(() => (
   isSearching.value ? searchable.value.some((row) => row.label) : cards.value.some(({ row }) => row.label)
 ))
-const cardPx = computed(() => cardHeight(spriteSet, hasSubline.value))
-const rowPx = computed(() => cardPx.value + GAP)
+const cardPx = computed(() => cardHeight(spriteSet, hasSubline.value, rem.value))
+const rowPx = computed(() => cardPx.value + gapPx.value)
 
 const box = ref(null)
 const grid = ref(null)
-const { cols, total, from, to } = useWindowRows(box, grid, { count: () => filtered.value.length, rowHeight: () => rowPx.value })
+const { cols, total, from, to } = useWindowRows(box, grid, { rem, count: () => filtered.value.length, rowHeight: () => rowPx.value })
 const visible = computed(() => filtered.value.slice(from.value * cols.value, to.value * cols.value))
 
 // ---- texts ----
@@ -325,11 +326,11 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
         >{{ t('pokedex.resetFilters') }}</button>
       </template>
     </EmptyState>
-    <div v-else ref="box" :style="{ height: `${total * rowPx - GAP}px` }">
+    <div v-else ref="box" :style="{ height: `${total * rowPx - gapPx}px` }">
       <div
         ref="grid"
-        class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
-        :style="{ gridAutoRows: `${cardPx}px`, transform: `translateY(${from * rowPx}px)` }"
+        class="grid grid-cols-2 gap-x-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+        :style="{ gridAutoRows: `${cardPx}px`, rowGap: `${gapPx}px`, transform: `translateY(${from * rowPx}px)` }"
       >
         <PokemonCard
           v-for="{ row, number } in visible"

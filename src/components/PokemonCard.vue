@@ -1,8 +1,15 @@
 <script>
 import { spriteSlot } from '../lib/spriteSets'
 
-/** Height of a card in px. The grid needs it before the card is drawn: a change of the markup below changes the 87. */
-export const cardHeight = (spriteSet, hasSubline) => 87 + (hasSubline ? 16 : 0) + spriteSlot(spriteSet).height
+/**
+ * Height of a card in px, whole: the grid needs it before the card is drawn. The texts and the space around them grow with
+ * `rem`, the font size of the page (16, or what the user has set in the browser): 4.625 rem, and 1 more for the line of the
+ * form. The sprite does not, nor do 13 px: the borders and the letters of the badges. A change of the markup below changes
+ * these numbers.
+ */
+export const cardHeight = (spriteSet, hasSubline, rem) => (
+  Math.ceil(13 + (hasSubline ? 5.625 : 4.625) * rem) + spriteSlot(spriteSet).height
+)
 
 // Without hover nobody sees the shiny sprites, so they are not loaded there.
 const canHover = window.matchMedia?.('(hover: hover)').matches ?? false
@@ -47,7 +54,8 @@ const cardStyle = computed(() => ({
     class="group relative block overflow-hidden rounded-xl border border-line bg-surface-1 p-3 transition-[translate,border-color,box-shadow] duration-(--dur-2) ease-out hover:-translate-y-1 hover:border-(--t) hover:shadow-lg hover:shadow-black/40"
     :style="cardStyle"
   >
-    <div class="flex items-start justify-between gap-2 text-xs text-dim">
+    <!-- One line, whatever the font size: on a phone these numbers grow with it only as far as both fit. -->
+    <div class="flex items-start justify-between gap-1 text-[min(0.75rem,4vw)]/4 whitespace-nowrap text-dim">
       <span class="num">{{ number === null ? '' : dexNo(number) }}</span>
       <span class="num">{{ t('stats.bst') }} {{ pokemon.bst }}</span>
     </div>

@@ -2,13 +2,14 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } fro
 
 /**
  * Which rows of a long card grid are in the page: `from` up to `to` (not included), those in view and `overscan` more on each
- * side. The window scrolls. All rows are `rowHeight()` high, the gap included; `count()` is the number of cards.
+ * side. The window scrolls. All rows are `rowHeight()` high, the gap included; `count()` is the number of cards. The ref `rem`
+ * gets the font size of the page, which `rowHeight()` may depend on: the user can change it in the browser.
  *
  * `box` has the height of all `total` rows, `grid` is the CSS grid in it with the cards of these rows, moved down by `from`
  * rows. The number of columns is read from the grid, so the breakpoints stay in its classes. Both elements may come and go
  * with the state of the page: loading, an error, an empty list.
  */
-export function useWindowRows(box, grid, { count, rowHeight, overscan = 3 }) {
+export function useWindowRows(box, grid, { rem, count, rowHeight, overscan = 3 }) {
   const cols = ref(1)
   const first = ref(0) // the rows in view
   const last = ref(0)
@@ -37,24 +38,32 @@ export function useWindowRows(box, grid, { count, rowHeight, overscan = 3 }) {
   }
   function measure() {
     cols.value = getComputedStyle(grid.value).gridTemplateColumns.split(' ').length
-    covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0 // 'auto' where nothing is sticky
+    const { fontSize, scrollPaddingTop } = getComputedStyle(document.documentElement)
+    rem.value = parseFloat(fontSize)
+    covered = parseFloat(scrollPaddingTop) || 0 // 'auto' where nothing is sticky
   }
   function onResize() {
     measure()
     update()
   }
 
+  // Another font size is no `resize` of the window, but it changes the margins of the page and so the width of the box. The
+  // answer changes the box again, so it waits for the next frame: an observer must not do that.
+  const observer = new ResizeObserver(() => requestAnimationFrame(() => { if (isShown && box.value) onResize() }))
+
   // A hidden page must not follow the scrolling of the page on screen: detached elements are at 0.
   function start() {
     if (!isShown || !box.value) return
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
+    observer.observe(box.value)
     measure()
     onScroll()
   }
   function stop() {
     window.removeEventListener('scroll', onScroll)
     window.removeEventListener('resize', onResize)
+    observer.disconnect()
   }
   watch(box, (el) => (el ? start() : stop()), { flush: 'post' })
   onActivated(() => {
