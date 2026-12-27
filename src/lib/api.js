@@ -26,7 +26,6 @@ function load(path) {
 }
 
 export const loadIndex = () => load('data/index.json')
-export const loadByLocation = () => load('data/encounters-by-location.json')
 export const loadPokemon = (id) => load(`data/pokemon/${id}.json`)
 
 export const spriteUrl = (id, kind = 'gen3') => `${import.meta.env.BASE_URL}sprites/${kind}/${id}.png`
@@ -151,3 +150,9 @@ function readLearners(list) {
   }
   return learners
 }
+
+/** The encounters of a game by area, `{ areas, enc }`: lib/encounters.js reads them. */
+export const loadLocations = (game) => load(`data/v2/locations/${game}.json`)
+
+/** `{ [species]: [hp, atk, def, spa, spd, spe] }`, the EV yields of Generation III. */
+export const loadYields = () => load('data/v2/ev-yields.json')

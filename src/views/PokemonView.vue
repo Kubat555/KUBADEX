@@ -3,7 +3,8 @@ import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vu
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
-  artUrl, gameCryUrl, loadAbilityEffects, loadAbilityNames, loadDex, loadEntry, loadFrames, loadMoves, loadPokemon, loadRows,
+  artUrl, gameCryUrl, loadAbilityEffects, loadAbilityNames, loadDex, loadEntry, loadFrames, loadLocations, loadMoves,
+  loadPokemon, loadRows,
 } from '../lib/api'
 import { cartridge, hasTools, rulesetOf } from '../lib/cartridges'
 import { dexLabel, dexList, eraAbilities, eraRows, pickRow } from '../lib/gameDex'
@@ -96,12 +97,13 @@ const retry = () => load({ retry: true })
 /** Everything the page shows at once, so that it does not grow afterwards. */
 async function loadPage(row, game, dexesOfGame) {
   const { spriteSet } = cartridge(game)
-  const [entry, abilityNames, shinyFrames, v1, movedex] = await Promise.all([
+  const [entry, abilityNames, shinyFrames, v1, movedex, locations] = await Promise.all([
     loadEntry(row.slug),
     loadAbilityNames(),
     spriteSlot(spriteSet).hasShiny ? loadFrames(spriteSet, true).catch(() => null) : null, // the page is fine without sprites
     hasTools(game) ? loadPokemon(row.species) : null,
     hasTools(game) ? loadMoves(cartridge(game).vg) : null,
+    hasTools(game) ? loadLocations(game) : null,
   ])
   return {
     game,
@@ -112,6 +114,7 @@ async function loadPage(row, game, dexesOfGame) {
     regional: regionalOf(row.species, dexesOfGame),
     v1: v1 && (row.isDefault ? v1 : { ...v1, training: { ...v1.training, evYield: evYieldOf(entry) } }),
     movedex,
+    locations,
   }
 }
 
@@ -418,7 +421,7 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
         </div>
       </div>
 
-      <Gen3Sections v-if="page.v1" :entry="page.v1" :movedex="page.movedex" :game="page.game" />
+      <Gen3Sections v-if="page.v1" :entry="page.v1" :movedex="page.movedex" :locations="page.locations" :game="page.game" />
       <p v-else class="text-center text-sm text-dim">{{ t('pokemon.soon') }}</p>
     </div>
   </div>

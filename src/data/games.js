@@ -25,7 +25,7 @@ export const METHOD_ICON_NAMES = {
   'rock-smash': 'rock',
   gift: 'gift',
   'gift-egg': 'egg',
-  'only-one': 'star',
+  static: 'star',
   'feebas-tile-fishing': 'rod',
   seaweed: 'wave',
 }

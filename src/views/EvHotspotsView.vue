@@ -1,12 +1,15 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, shallowRef, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { loadIndex, loadByLocation, spriteUrl } from '../lib/api'
+import { loadLocations, loadRows, loadYields, spriteUrl } from '../lib/api'
 import { GAMES, METHOD_ICON_NAMES } from '../data/games'
 import { STAT_ORDER } from '../lib/utils'
 import { rankHotspots } from '../lib/evHotspots'
-import { speciesPath } from '../lib/paths'
+import { nameOf } from '../lib/names'
+import { pokemonPath } from '../lib/paths'
 import { useQueryState } from '../composables/useQueryState'
+import kantoMap from '../data/maps/kanto.json'
+import hoennMap from '../data/maps/hoenn.json'
 import GameTabs from '../components/GameTabs.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import Segmented from '../components/ui/Segmented.vue'
@@ -25,34 +28,35 @@ const { state: filters, set } = useQueryState(EV_SCHEMA, { routeName: 'ev' })
 const stat = computed(() => filters.value.stat)
 const statOptions = computed(() => STAT_ORDER.map((s) => ({ value: s, label: t(`stats.${s}`) })))
 
-const indexById = ref(null)
-const byLoc = ref(null)
+const data = shallowRef(null) // { game, file: loadLocations(), yields: loadYields(), rows: loadRows() }
 const loading = ref(false)
 const failed = ref(false) // the data could not be loaded: an error screen with a retry, not an endless skeleton
 
 // a retry keeps the error screen (its button busy) until the answer comes; api.js never caches a failed request
 async function load() {
+  const { game } = props
   loading.value = true
   try {
-    const [idx, locs] = await Promise.all([loadIndex(), loadByLocation()])
-    indexById.value = Object.fromEntries(idx.map((p) => [p.id, p]))
-    byLoc.value = locs
+    const [file, yields, rows] = await Promise.all([loadLocations(game), loadYields(), loadRows()])
+    if (game !== props.game) return
+    data.value = { game, file, yields, rows }
     failed.value = false
   } catch {
-    failed.value = true
+    if (game === props.game) failed.value = true
   } finally {
-    loading.value = false
+    if (game === props.game) loading.value = false
   }
 }
-onMounted(load)
+// The list of the game before stays on screen until that of the new one is there.
+watch(() => props.game, load, { immediate: true })
 
-const region = computed(() => GAMES[props.game].region)
-
-const hotspots = computed(() =>
-  byLoc.value && indexById.value
-    ? rankHotspots({ byLoc: byLoc.value, indexById: indexById.value, region: region.value, version: props.game, stat: stat.value })
-    : [],
-)
+const maps = { kanto: kantoMap, hoenn: hoennMap }
+const hotspots = computed(() => {
+  if (!data.value) return []
+  const { game, file, yields } = data.value
+  return rankHotspots({ file, places: maps[GAMES[game].region].places, yields, stat: stat.value })
+})
+const rowOf = (id) => data.value.rows[id - 1]
 
 const maxEv = computed(() => hotspots.value[0]?.ev ?? 1)
 
@@ -84,7 +88,7 @@ const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`
       </template>
     </EmptyState>
 
-    <div v-else-if="!byLoc || !indexById" aria-busy="true" class="space-y-2.5">
+    <div v-else-if="!data" aria-busy="true" class="space-y-2.5">
       <p class="sr-only">{{ t('common.loading') }}</p>
       <Skeleton v-for="i in 4" :key="i" :h="128" :rounded="16" />
     </div>
@@ -103,7 +107,7 @@ const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`
             <h2 class="font-display text-base text-ink">{{ h.label }}</h2>
             <span class="flex items-center gap-1.5 text-sm text-muted">
               <Icon v-if="METHOD_ICON_NAMES[h.method]" :name="METHOD_ICON_NAMES[h.method]" class="text-dim" />
-              {{ methodLabel(h.method) }}
+              {{ methodLabel(h.method) }}<template v-if="h.area">, {{ h.area }}</template>
             </span>
             <div class="ml-auto flex items-center gap-3">
               <div aria-hidden="true" class="hidden h-1.5 w-36 overflow-hidden rounded-full bg-surface-2 sm:block">
@@ -118,12 +122,12 @@ const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`
           <div class="mt-2.5 flex flex-wrap gap-1.5 sm:pl-11">
             <RouterLink
               v-for="m in h.mons" :key="m.id"
-              :to="speciesPath(game, indexById[m.id].name)"
+              :to="pokemonPath(game, rowOf(m.id))"
               class="flex items-center gap-1 rounded-lg border border-line bg-bg/40 pr-2.5 transition-colors hover:border-line2 hover:bg-surface-2"
             >
               <SpriteImg :src="spriteUrl(m.id, 'gen3')" alt="" />
               <span class="flex flex-col leading-tight">
-                <span class="text-sm font-medium text-ink">{{ m.name }}</span>
+                <span class="text-sm font-medium text-ink">{{ nameOf(rowOf(m.id)) }}</span>
                 <span class="num text-xs text-dim">{{ t('ev.yield', { ev: m.yield, chance: m.chance }) }}</span>
               </span>
             </RouterLink>

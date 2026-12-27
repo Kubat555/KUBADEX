@@ -1,9 +1,10 @@
 <script setup>
 // The part of a Pokémon page that only the five Gen 3 games have so far: evolution, where to find it, moves, training and
-// catching, from the v1 data. Several roots: they are sections of the page, which spaces them and has the colours of the game.
+// catching. Several roots: they are sections of the page, which spaces them and has the colours of the game.
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { loadPokemon } from '../lib/api'
+import { placesOf } from '../lib/encounters'
 import { speciesPath } from '../lib/paths'
 import { obtainHints, ancestorIds } from '../lib/obtain'
 import { GAMES, METHOD_ICON_NAMES } from '../data/games'
@@ -19,6 +20,7 @@ import Icon from './ui/Icon.vue'
 const props = defineProps({
   entry: { type: Object, required: true }, // v1 file of the species
   movedex: { type: Object, required: true }, // loadMoves() of the game
+  locations: { type: Object, required: true }, // loadLocations() of the game
   game: { type: String, required: true },
 })
 
@@ -30,41 +32,30 @@ const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'per
 const version = computed(() => GAMES[props.game])
 
 // --- encounters ---
-const encList = computed(() => props.entry.encounters[props.game] ?? [])
 const specialNotes = computed(() => specialFor(props.entry.id, props.game))
 const region = computed(() => version.value.region)
 const mapData = computed(() => (region.value === 'kanto' ? kantoMap : hoennMap))
 
-const mapSlugIndex = computed(() => {
-  const idx = new Map()
-  for (const place of mapData.value.places) {
-    idx.set(place.slug, place.slug)
-    for (const a of place.areas ?? []) idx.set(a, place.slug)
-  }
-  return idx
-})
+const encList = computed(() => placesOf(props.locations, props.entry.id, mapData.value.places))
 
 const methodLabel = (m) => (te(`methods.${m}`) ? t(`methods.${m}`) : m)
 const fmtMethod = (m) => {
   const lv = m.max !== m.min ? `${m.min}–${m.max}` : m.min
-  return `${methodLabel(m.method)} · ${t('pokemon.where.level', { lv })} · ${percent.value.format(m.chance / 100)}`
+  return `${methodLabel(m.method)} · ${t('pokemon.where.level', { lv })} · ${fmtChance(m)}`
 }
 
-const highlights = computed(() => {
-  const out = {}
-  for (const e of encList.value) {
-    if (e.region !== region.value) continue
-    const slug = mapSlugIndex.value.get(e.loc)
-    if (!slug) continue
-    out[slug] ??= { color: 'var(--game)', lines: [] }
-    out[slug].lines.push(...e.methods.map((m) => ({ icon: METHOD_ICON_NAMES[m.method], text: fmtMethod(m) })))
-  }
-  return out
-})
+// a place with several areas has a chance in each of them: the best one, and where it is
+const fmtChance = ({ many, chance, area }) =>
+  many ? t(area ? 'map.upToArea' : 'map.upTo', { chance, area }) : percent.value.format(chance / 100)
 
-const offMapEncounters = computed(() =>
-  encList.value.filter((e) => e.region !== region.value || !mapSlugIndex.value.get(e.loc)),
-)
+const highlights = computed(() => Object.fromEntries(
+  encList.value.filter((e) => e.onMap).map((e) => [
+    e.slug,
+    { color: 'var(--game)', lines: e.methods.map((m) => ({ icon: METHOD_ICON_NAMES[m.method], text: fmtMethod(m) })) },
+  ]),
+))
+
+const offMapEncounters = computed(() => encList.value.filter((e) => !e.onMap))
 
 // --- how to get it when it is not wild in this game ---
 // Pre-evolutions (nearest first) are fetched only when the entry has no encounter and no note of its own here.
@@ -150,7 +141,7 @@ const hints = computed(() => {
         </div>
 
         <div
-          v-for="e in encList" :key="e.loc"
+          v-for="e in encList" :key="e.slug"
           class="rounded-lg border border-line bg-panel p-3"
         >
           <p class="text-sm font-semibold text-ink">

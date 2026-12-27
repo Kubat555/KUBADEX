@@ -278,8 +278,8 @@
     "selectHint": "Cities, routes, caves and forests — each lists its wild Pokémon.",
     "none": "No wild encounters recorded here",
     "encounter": "Lv {lv} · {chance}%",
-    "upTo": "up to {chance}",
-    "upToArea": "up to {chance}, {area}",
+    "upTo": "up to {chance}%",
+    "upToArea": "up to {chance}%, {area}",
     "tipHint": "Click for encounters",
     "legend": {
       "city": "City",
