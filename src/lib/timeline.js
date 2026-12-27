@@ -100,10 +100,15 @@ function statNews(prev, stop) {
   ]
 }
 
-/** Compares with the last stop that had abilities: Let's Go and the Legends games have none. */
+/**
+ * Compares with the last stop that had abilities: Let's Go and the Legends games have none. "Its first ability" is only for a
+ * Pokémon older than abilities: an Alolan form that begins in Let's Go had one in Sun before.
+ */
 function followAbilities(entry) {
   let known = null
+  let firstGen = null
   return (prev, stop) => {
+    if (!prev) firstGen = stop.gen
     const { abilities: hasAbilities, hiddenAbilities } = rulesetOf(stop.game)
     if (!hasAbilities) {
       if (!prev) return [fact(stop.gen < 3 ? 'noAbilitiesYet' : 'noAbilities')]
@@ -119,7 +124,7 @@ function followAbilities(entry) {
 
     if (!before) {
       return [
-        fact(prev ? 'firstAbility' : 'abilities', { abilities: open, n: open.length }),
+        fact(firstGen < 3 ? 'firstAbility' : 'abilities', { abilities: open, n: open.length }),
         ...(prev && hidden.length ? [fact('hiddenAbility', { abilities: hidden })] : []),
       ]
     }
@@ -173,8 +178,9 @@ function damageNews(prev, stop, next) {
   return news
 }
 
-// Not told: bigger copies met only in battle, and a second Zygarde that looks like the first.
-const isExtra = ({ form }) => /(^|-)totem(-|$)|-power-construct$/.test(form)
+// Not told: bigger copies met only in battle, a second Zygarde that looks like the first, and the partners of Let's Go: Partner
+// Eevee is in Let's Go, Eevee! only, and the data know just the pair of games.
+const isExtra = ({ form }) => /(^|-)(totem|starter)(-|$)|-power-construct$/.test(form)
 const isMega = ({ form }) => /(^|-)mega(-|$)/.test(form)
 const isGmax = ({ form }) => /(^|-)gmax$/.test(form)
 
