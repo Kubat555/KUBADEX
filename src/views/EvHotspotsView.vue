@@ -290,7 +290,7 @@ li { min-width: 0; }
 
 .head { gap: var(--gap); }
 .head .way { overflow-wrap: anywhere; }
-.rank { font-size: var(--number); line-height: 0.74; letter-spacing: -0.02em; }
+.rank { font-size: var(--number); line-height: 0.74; letter-spacing: -0.02em; pointer-events: none; } /* its letters are higher than its box: they would lie over the buttons above */
 .way { font-size: var(--way); }
 .value > :first-child { font-size: var(--value); line-height: 0.76; }
 .bar { height: var(--bar); }
