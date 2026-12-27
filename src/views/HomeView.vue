@@ -58,8 +58,8 @@ function showWall() {
   <div :data-game="game" class="bg-ground">
     <section class="on-stripes relative overflow-clip">
       <div
-        class="wrap grid pt-7 sm:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] sm:items-center sm:pt-12 sm:pb-13"
-        :class="last ? 'sm:min-h-100 lg:min-h-120 xl:min-h-150 xl:pt-18 xl:pb-19' : 'pb-8 xl:py-16'"
+        class="poster wrap grid pt-7 sm:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] sm:items-center sm:pt-12 sm:pb-13"
+        :class="last ? 'sm:min-h-100 lg:min-h-120 xl:min-h-150 xl:pt-18 xl:pb-19' : 'pb-8'"
       >
         <div class="@container relative z-1 flex flex-col items-start gap-3.5 sm:gap-4.5 lg:gap-5.5">
           <p v-if="last" class="text-base leading-normal font-semibold lg:text-[1.1875rem]">{{ t(isNational ? 'home.yourDex' : 'home.yourGame') }}</p>
@@ -137,3 +137,11 @@ function showWall() {
     <WhosThat :game="game" />
   </div>
 </template>
+
+<style scoped>
+/* a phone on its side: the main button is on the first screen */
+@media (width >= 640px) and (height < 500px) {
+  .poster { min-height: 0; padding-block: 1.5rem; }
+  h1 { --max: 5.5rem; }
+}
+</style>
