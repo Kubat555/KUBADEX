@@ -1,7 +1,7 @@
 <script setup>
 // The map of a region: its places as tiles on the land, in a blue sea. As wide as its parent. From 1100px the cells are 62px
-// high and the whole map is there; below that they are 46px, enough for a finger, and a map that is wider than its place moves
-// sideways, with the chosen place in the middle.
+// high, below that 46px. The whole map is there as long as its cells are at least 41px wide; in less room they are 46px,
+// enough for a finger, and the map moves sideways, with the chosen place in the middle.
 // Slots: `head` stands in the sea above the map and gets `{ width, isWide }`; `beside` is at the right end of the legend.
 import { computed, onActivated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -17,7 +17,7 @@ const props = defineProps({
   /** Highlighted places, yellow while the others step back: { [slug]: { lines } }. The lines, strings, are the tooltip. */
   highlights: { type: Object, default: () => ({}) },
   selected: { type: String, default: null },
-  /** the places are buttons, and on a phone the sea is as wide as the screen; else the map is a picture */
+  /** the places are buttons, and below 856px the sea is as wide as the window; else the map is a picture */
   interactive: { type: Boolean, default: true },
   legend: { type: Boolean, default: true },
   spriteSet: { type: String, default: null }, // of the game: then Wailord swims in the sea
@@ -28,13 +28,13 @@ const { t } = useI18n()
 
 const PAD = 14 // sea around the grid, left and right; above and below the coast needs a little more
 const WIDE = 1100
-const MIN_CELL = 46
+const CELL = 46
+const MIN_CELL = 41 // Hoenn, the widest map, in a window of 768px
 
-// What only the drawing needs: the last row with mountains, trees grow south of it; where Wailord swims, in cells; and the
-// place in the middle of a phone while nothing is chosen.
+// What only the drawing needs: the last row with mountains, trees grow south of it; and where Wailord swims, in cells.
 const SCENERY = {
-  hoenn: { hills: 5, wailord: { wide: [14.15, 9.45], narrow: [8.3, 11] }, home: 'littleroot-town' },
-  kanto: { hills: 4, wailord: { wide: [0.3, 9], narrow: [0.05, 9] }, home: 'pallet-town' },
+  hoenn: { hills: 5, wailord: { wide: [14.15, 9.45], narrow: [8.3, 11] } },
+  kanto: { hills: 4, wailord: { wide: [0.3, 9], narrow: [0.05, 9] } },
 }
 
 // A little darker than the types: on the land of FireRed and Ruby they would be lost.
@@ -58,8 +58,9 @@ const scenery = computed(() => SCENERY[props.map.region])
 /** The size of the grid on the page. Rows without land and places, at the upper and lower edge, are left out. */
 const grid = computed(() => {
   const { grid: { w: cols }, land, places } = props.map
-  const cw = Math.max(MIN_CELL, (width.value - 2 * PAD) / cols)
-  const ch = isWide.value ? 62 : MIN_CELL
+  const room = (width.value - 2 * PAD) / cols
+  const cw = room < MIN_CELL ? CELL : room
+  const ch = isWide.value ? 62 : CELL
   const rows = [...land.flatMap((row, y) => (row.includes('#') ? [y, y + 1] : [])), ...places.flatMap((p) => [p.y, p.y + (p.h ?? 1)])]
   const oy = 17 - Math.min(...rows) * ch
   return { cw, ch, ox: PAD, oy, width: cols * cw + 2 * PAD, height: oy + Math.max(...rows) * ch + (isWide.value ? 18 : 26) }
@@ -169,14 +170,14 @@ function textStyle(max, lines, box, taken) {
 const scroller = ref(null)
 const middle = computed(() => {
   const { places } = props.map
-  return places.find(({ slug }) => slug === props.selected)
-    ?? places.find(({ slug }) => slug in props.highlights)
-    ?? places.find(({ slug }) => slug === scenery.value.home)
+  return places.find(({ slug }) => slug === props.selected) ?? places.find(({ slug }) => slug in props.highlights) ?? null
 })
+/** Without a place to show the map begins at its left edge, where nothing is cut. */
 function centre(behavior = 'instant') {
-  const { x, w = 1 } = middle.value
+  if (!scroller.value) return
   const { cw, ox } = grid.value
-  scroller.value?.scrollTo({ left: ox + (x + w / 2) * cw - scroller.value.clientWidth / 2, behavior })
+  const left = middle.value ? ox + (middle.value.x + (middle.value.w ?? 1) / 2) * cw - scroller.value.clientWidth / 2 : 0
+  scroller.value.scrollTo({ left, behavior })
 }
 watch(grid, () => centre(), { flush: 'post' })
 watch(middle, () => centre(prefersLessMotion() ? 'instant' : 'smooth'), { flush: 'post' })
@@ -188,7 +189,7 @@ onActivated(() => centre()) // an element that was out of the page comes back sc
     <div
       ref="sea"
       class="relative overflow-hidden rounded-[10px] bg-[#1c63ab] text-white"
-      :class="{ 'max-sm:-mx-4 max-sm:rounded-none': interactive }"
+      :class="{ 'is-open': interactive }"
     >
       <slot name="head" :width :is-wide="isWide" />
 
@@ -242,8 +243,8 @@ onActivated(() => centre()) // an element that was out of the page comes back sc
       </div>
     </div>
 
-    <div v-if="legend || $slots.beside" class="mt-4.5 flex flex-wrap items-center justify-between gap-x-6.5 gap-y-4.5">
-      <ul v-if="legend" :aria-label="t('map.legendTitle')" class="flex flex-wrap gap-x-4 gap-y-2.5 sm:gap-x-4.5 sm:max-md:max-w-105 lg:gap-x-6.5">
+    <div v-if="legend || $slots.beside" class="under mt-4.5 flex flex-wrap items-center justify-between gap-x-6.5 gap-y-4.5">
+      <ul v-if="legend" :aria-label="t('map.legendTitle')" class="legend flex flex-wrap gap-x-4 gap-y-2.5 sm:gap-x-4.5">
         <li
           v-for="({ fill, ink, icon }, kind) in KINDS"
           :key="kind"
@@ -262,6 +263,23 @@ onActivated(() => centre()) // an element that was out of the page comes back sc
 </template>
 
 <style scoped>
+/* The sea up to both edges of the window: against the padding of `wrap`. */
+@media (width < 856px) {
+  .is-open { margin-inline: -1rem; border-radius: 0; }
+}
+@media (48rem <= width < 856px) {
+  .is-open { margin-inline: -1.5rem; }
+}
+
+/* One line where there is room for it, else four signs and three: never the last one alone. */
+.under { container-type: inline-size; }
+@container (width < 45.5rem) { .legend { max-width: 26.25rem; } }
+@container (width < 20.75rem) {
+  .legend { column-gap: 0.5rem; }
+  .legend li { gap: 0.25rem; font-size: 0.8125rem; }
+}
+@container (width >= 76rem) { .legend { column-gap: 1.625rem; } }
+
 /* A finger moves the map; a mouse needs the bar. */
 .scroller { scrollbar-width: none; }
 @media (pointer: fine) {
