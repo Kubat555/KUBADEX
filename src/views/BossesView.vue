@@ -185,7 +185,7 @@ const typeColor = (type) => `var(--color-type-${type})`
           :style="{ gridTemplateColumns: isWide ? `${stripWidth}px minmax(0, 1fr)` : 'minmax(0, 1fr)' }"
         >
           <div class="strip on-tile" :class="{ 'is-tight': isTight }" :style="{ '--tile': typeColor(boss.specialty) }">
-            <span class="number font-display text-ground">{{ boss.number }}</span>
+            <span class="number font-display">{{ boss.number }}</span>
             <div class="words @container">
               <h3 class="title-fit font-display sm:whitespace-nowrap" :style="{ '--em': isPhone ? wordEm(boss.label) : lineEm(boss.label) }">{{ boss.label }}</h3>
               <p class="facts font-semibold"><span v-for="fact in boss.facts" :key="fact">{{ fact }}</span></p>
@@ -228,8 +228,8 @@ const typeColor = (type) => `var(--color-type-${type})`
       <div class="mt-3.5 grid gap-3.5 sm:mt-7" :style="{ gridTemplateColumns: `repeat(${isPhone ? 1 : isWide ? 4 : 2}, minmax(0, 1fr))` }">
         <!-- the posters in one line are equally high -->
         <section v-for="boss in eliteFour" :key="boss.name" class="row-span-2 grid min-w-0 grid-rows-subgrid gap-2 sm:gap-2.5">
-          <div class="on-tile" :class="isPhone ? 'strip' : 'poster'" :style="{ '--tile': typeColor(boss.specialty) }">
-            <span class="number font-display text-[color-mix(in_srgb,var(--tile)_40%,white)]">{{ boss.number }}</span>
+          <div class="on-tile is-elite" :class="isPhone ? 'strip' : 'poster'" :style="{ '--tile': typeColor(boss.specialty) }">
+            <span class="number font-display">{{ boss.number }}</span>
             <div class="words @container">
               <h3 class="title-fit font-display whitespace-nowrap" :style="{ '--em': lineEm(boss.name) }">{{ boss.name }}</h3>
               <p class="facts font-semibold"><span v-for="fact in isPhone ? boss.facts : boss.facts.slice(-1)" :key="fact">{{ fact }}</span></p>
@@ -313,6 +313,8 @@ const typeColor = (type) => `var(--color-type-${type})`
 
 /* A strip as on a phone: number, name and place under each other, the figure at the right, the rest below. */
 .strip { position: relative; overflow: hidden; border-radius: 8px; }
+.number { color: black; } /* the ground of the game would be too close to the colours of Fighting and Poison */
+.is-elite .number { color: color-mix(in srgb, var(--tile) 40%, white); }
 .facts { display: flex; flex-direction: column; font-size: min(0.90625rem, max(14cqi, 11px)); line-height: 1.4; }
 
 @media (width < 40rem) {
