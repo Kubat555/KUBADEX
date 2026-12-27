@@ -454,6 +454,10 @@ const activeFilters = computed(() => {
 .art-pokedex.is-whole {
   @media (width < 40rem) { top: 5.25rem; right: 0; left: auto; width: min(9.5rem, 100% - 15.25rem); }
 }
+/* with the empty space above it under the title */
+.art-pokedex.is-whole.is-low {
+  @media (22.5rem <= width < 40rem) { top: 4rem; }
+}
 /* On the narrowest phones nothing fits beside the title: every figure stands under it, small and whole. */
 .art-pokedex, .art-pokedex.is-whole {
   @media (width < 22.5rem) { top: 5.25rem; right: 0; left: auto; width: 6.25rem; }
@@ -467,8 +471,9 @@ const activeFilters = computed(() => {
 </style>
 
 <style scoped>
-/* beside the small figure of the narrowest phones, not under it */
+/* beside the figure, not over it; 15.1rem has room for every "151 Pokémon of Mountain Kalos," */
 @media (width < 22.5rem) { .lead { width: calc(100vw - 7.25rem); } }
+@media (22.5rem <= width < 25rem) { .lead { width: 15.1rem; } }
 /* a word on a phone, with a place to press larger than itself; a button on wider screens */
 @media (width < 40rem) {
   .reset { text-decoration: underline; text-underline-offset: 4px; }
