@@ -9,11 +9,19 @@ export const REPEATABLE_METHODS = [
   'walk', 'surf', 'seaweed', 'old-rod', 'good-rod', 'super-rod', 'feebas-tile-fishing', 'rock-smash',
 ]
 
+const cache = new WeakMap() // file → its tables
+
 /**
  * The tables of a game, one for each area and method in the order of the file: `[{ area, method, mons: [{ id, min, max,
- * chance }] }]`. `area` is that of the file. A Pokémon has several slots in a table; they are one entry here.
+ * chance }] }]`. `area` is that of the file. A Pokémon has several slots in a table; they are one entry here. The same array
+ * every time for the same file.
  */
-export function byArea({ areas, enc }) {
+export function byArea(file) {
+  if (!cache.has(file)) cache.set(file, readTables(file))
+  return cache.get(file)
+}
+
+function readTables({ areas, enc }) {
   const tables = new Map()
   for (const [areaIndex, id, methodIndex, min, max, chance] of enc) {
     const key = `${areaIndex} ${methodIndex}`
