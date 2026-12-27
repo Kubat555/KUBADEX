@@ -317,7 +317,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
 
   <!-- the species exists, but not in this game: its shadow -->
   <section v-else-if="found?.notInGame" class="on-stripes overflow-clip">
-    <div class="wrap relative flex min-h-svh flex-col gap-7 pt-7 lg:pt-12">
+    <div class="absent wrap relative flex min-h-svh flex-col gap-7 pt-7">
       <div class="@container relative z-1 lg:max-w-[52%]">
         <h1
           class="title-fit font-display leading-[0.8] tracking-[-0.01em] text-balance [--max:5.5rem] sm:[--max:7.5rem] lg:[--max:9.375rem]"
@@ -329,7 +329,7 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
       </Btn>
       <img
         :src="artUrl(found.notInGame.slug)" alt="" width="475" height="475"
-        class="aspect-square w-full max-w-100 self-center opacity-30 brightness-0 lg:absolute lg:top-16 lg:right-8 lg:max-w-118.75 xl:right-16"
+        class="aspect-square w-full max-w-100 self-center opacity-30 brightness-0 lg:absolute lg:right-8 lg:max-w-118.75 xl:right-16"
         :class="{ invisible: brokenArt.has(found.notInGame.slug) }"
         @error="brokenArt.add(found.notInGame.slug)"
       />
@@ -514,6 +514,11 @@ const dim = computed(() => ['transition-opacity duration-(--dur-2)', loading.val
   @media (width >= 40rem) { max-width: 29.6875rem; }
   @media (40rem <= width < 64rem) { align-self: center; }
   @media (width >= 64rem) { grid-row: span 2; }
+/* in the middle of the window, as the 404: the header takes its height off the lower part */
+@media (width >= 64rem) {
+  .absent { justify-content: center; padding-block: 3rem calc(3rem + var(--header)); }
+  .absent img { inset-block: 0 var(--header); margin-block: auto; }
+}
   @media (width >= 80rem) { grid-column: 2; grid-row: 1 / span 2; }
 }
 /* a line above them where they stand under something */
