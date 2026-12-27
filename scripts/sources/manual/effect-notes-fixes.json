@@ -1,0 +1,11 @@
+{
+  "46": {
+    "text": "If this move misses, the user takes damage equal to half of its max HP, rounded down.",
+    "source": "PokéAPI move_effect_changelog_prose, row 6 (published as the note \"before Black/White\")"
+  },
+  "46@black-white": {
+    "text": "If this move misses, the user takes a share of the damage it would have dealt: 1/8 in Generation II, 1/2 in Generations III and IV.",
+    "vgs": ["gold-silver", "crystal", "ruby-sapphire", "emerald", "firered-leafgreen", "diamond-pearl", "platinum", "heartgold-soulsilver"],
+    "source": "https://bulbapedia.bulbagarden.net/w/index.php?oldid=4647449 (Jump Kick), https://bulbapedia.bulbagarden.net/w/index.php?oldid=4651825 (High Jump Kick)"
+  }
+}

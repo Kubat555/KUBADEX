@@ -1,60 +1,48 @@
-// EV hotspots: where to grind effort values of one stat in one version.
+// EV hotspots: where to grind effort values of one stat in one game.
+import { REPEATABLE_METHODS, areaName, byArea, placeByLocation } from './encounters'
+import { STAT_ORDER } from './utils'
 
-// Encounters that happen once per save file: a static or gift Pokémon, a roaming legendary that is gone once knocked
-// out, an in-game trade. They cannot be farmed, so they never make a hotspot (New Mauville's static Electrode used
-// to top Emerald Speed).
-const ONE_TIME_METHODS = new Set([
-  'only-one',
-  'gift',
-  'gift-egg',
-  'pokeflute',
-  'devon-scope',
-  'wailmer-pail',
-  'npc-trade',
-  'roaming-grass',
-  'roaming-water',
-])
+// In the Safari Zone no Pokémon can be knocked out, and the tables B to I of Altering Cave came with an event that was never held.
+const isUseless = ({ slug, location }) => /-safari-zone$/.test(location) || /-altering-cave-[b-i]$/.test(slug)
 
 // a place whose best method yields less than this per encounter is not worth listing
 const MIN_EV = 0.1
 
 /**
- * Places of `region` ranked by expected EVs of `stat` per wild encounter in `version`, best first.
- * Per place and encounter method: EV = Σ over its slots (chance / 100 × EV yield of `stat`); the place is ranked by
- * its best method. `mons` are the Pokémon of that method that yield the stat, biggest share of the EVs first.
+ * The places of a map ranked by the expected EVs of `stat` per wild encounter, best first. One trains in one area with one
+ * method, so a place is worth as much as its best table: EV = Σ over its Pokémon (chance / 100 × EV yield of `stat`). At equal EVs
+ * the easier method goes first, then the order of the file.
  *
  * @param {object} p
- * @param {object} p.byLoc      encounters-by-location.json: { [region]: { [slug]: { label, versions: { [version]: mons } } } }
- * @param {object} p.indexById  { [id]: index entry with `evYield` }
- * @returns {Array<{ slug: string, label: string, method: string, ev: number,
- *                   mons: Array<{ id: number, name: string, chance: number, yield: number }> }>}
+ * @param {object} p.file    loadLocations() of the game
+ * @param {Array}  p.places  `places` of the map of its region
+ * @param {object} p.yields  loadYields()
+ * @returns {Array<{ slug: string, label: string, area: string, method: string, ev: number,
+ *                   mons: Array<{ id: number, chance: number, yield: number }> }>}
+ *          `area`: areaName() of that table; `mons`: its Pokémon that yield the stat, the biggest share of the EVs first
  */
-export function rankHotspots({ byLoc, indexById, region, version, stat, limit = 12 }) {
-  const out = []
-  for (const [slug, loc] of Object.entries(byLoc?.[region] ?? {})) {
-    const mons = loc.versions?.[version]
-    if (!mons) continue
-    const perMethod = {} // method -> { ev, mons: Map(id -> mon) }
-    for (const mon of mons) {
-      const yieldVal = indexById[mon.id]?.evYield?.[stat] ?? 0
-      if (!yieldVal) continue
-      for (const m of mon.methods) {
-        if (ONE_TIME_METHODS.has(m.method)) continue
-        const agg = (perMethod[m.method] ??= { ev: 0, mons: new Map() })
-        agg.ev += (m.chance / 100) * yieldVal
-        const cur = agg.mons.get(mon.id)
-        if (!cur || cur.chance < m.chance) agg.mons.set(mon.id, { id: mon.id, name: mon.name, chance: m.chance, yield: yieldVal })
-      }
-    }
-    const best = Object.entries(perMethod).sort((a, b) => b[1].ev - a[1].ev)[0]
-    if (!best || best[1].ev < MIN_EV) continue
-    out.push({
-      slug,
-      label: loc.label,
-      method: best[0],
-      ev: best[1].ev,
-      mons: [...best[1].mons.values()].sort((a, b) => b.chance * b.yield - a.chance * a.yield),
-    })
+export function rankHotspots({ file, places, yields, stat, limit = 12 }) {
+  const placeOf = placeByLocation(places)
+  const statIndex = STAT_ORDER.indexOf(stat)
+  const tables = []
+  for (const { area, method, mons: all } of byArea(file)) {
+    const place = placeOf.get(area.location)
+    const ease = REPEATABLE_METHODS.indexOf(method)
+    if (!place || ease === -1 || isUseless(area)) continue
+    const mons = all.map(({ id, chance }) => ({ id, chance, yield: yields[id][statIndex] })).filter((mon) => mon.yield)
+    const hundredths = mons.reduce((sum, mon) => sum + mon.chance * mon.yield, 0) // whole numbers, so that equal EVs are equal
+    if (hundredths / 100 >= MIN_EV) tables.push({ place, area, method, ease, hundredths, mons })
   }
-  return out.sort((a, b) => b.ev - a.ev).slice(0, limit)
+  tables.sort((a, b) => b.hundredths - a.hundredths || a.ease - b.ease)
+
+  const best = new Map() // the first table of each place
+  for (const table of tables) if (!best.has(table.place)) best.set(table.place, table)
+  return [...best.values()].slice(0, limit).map(({ place, area, method, hundredths, mons }) => ({
+    slug: place.slug,
+    label: place.label,
+    area: areaName(area, place.slug),
+    method,
+    ev: hundredths / 100,
+    mons: mons.sort((a, b) => b.chance * b.yield - a.chance * a.yield),
+  }))
 }

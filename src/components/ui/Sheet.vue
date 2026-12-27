@@ -6,15 +6,17 @@ let pageOverflow = ''
 </script>
 
 <script setup>
-// Phone (<640px): a bottom sheet. A modal <dialog> sits in the top layer (no z-index fights, background inert);
+// Phone (<640px): a bottom sheet, with `full` the whole screen. A modal <dialog> sits in the top layer (no z-index fights, background inert);
 // Tab is kept inside, Esc / the Android back gesture / a tap on the scrim / the close button emit `close`,
 // and page scroll is locked while it is open. The parent owns `open` and flips it on `close`.
 // Leaving a kept-alive view closes its sheet (emits `close`), unless `keepWhenCached`: a sheet whose open state comes
 // from the view's URL (a selected move, place) stays open while the view is cached, and Back shows it again with its
 // list where it was left, unless `contentKey` (what it shows) has changed meanwhile.
+// The slot `footer` stays at the lower edge under the scrolling content, from edge to edge: it brings its own padding.
 // Wider screens: no dialog and `open` is ignored — the slot renders in place inside a plain <div> that receives
-// the attributes given to <Sheet> (class, style), so the parent styles its desktop panel through them.
+// the attributes given to <Sheet> (class, style), so the parent styles its desktop panel through them; no `footer` there.
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useId, watch } from 'vue'
+import { lineEm } from '../../lib/titleSize'
 import Icon from './Icon.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -22,13 +24,19 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps({
   open: { type: Boolean, default: false },
   title: { type: String, required: true },
+  full: { type: Boolean, default: false },
+  /**
+   * The media query of a phone. In px it differs from the classes with `sm:` when the browser has another font size: a sheet
+   * whose button they show or hide passes "(width < 40rem)".
+   */
+  phone: { type: String, default: '(max-width: 639px)' },
   closeLabel: { type: String, default: 'Close' }, // accessible name of the close button (pass the localized word)
   contentKey: { type: String, default: null }, // what the sheet shows (the selected move, place); another one starts at the top
   keepWhenCached: { type: Boolean, default: false }, // the open state lives in the view's URL: survive the view being cached
 })
 const emit = defineEmits(['close'])
 
-const mql = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 639px)') : null
+const mql = typeof window.matchMedia === 'function' ? window.matchMedia(props.phone) : null
 const isPhone = ref(mql?.matches ?? false)
 const shown = computed(() => isPhone.value && props.open)
 
@@ -181,7 +189,7 @@ function onNativeClose() {
     role="dialog"
     aria-modal="true"
     :aria-labelledby="titleId"
-    class="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent"
+    class="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent p-0 text-white backdrop:bg-transparent"
     @keydown="onKeydown"
     @cancel.prevent="emit('close')"
     @close="onNativeClose"
@@ -192,7 +200,7 @@ function onNativeClose() {
       enter-from-class="opacity-0"
       leave-to-class="opacity-0"
     >
-      <div v-if="visible" aria-hidden="true" class="absolute inset-0 bg-bg/75" @click="emit('close')" />
+      <div v-if="visible" aria-hidden="true" class="absolute inset-0 bg-ground/80" @click="emit('close')" />
     </Transition>
     <Transition
       enter-active-class="transition-transform duration-(--dur-3) ease-out"
@@ -205,27 +213,32 @@ function onNativeClose() {
         v-if="visible"
         ref="panel"
         tabindex="-1"
-        class="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-line-strong bg-surface-1 shadow-[0_-16px_40px_rgb(0_0_0/0.45)] outline-none"
+        class="on-panel absolute inset-x-0 bottom-0 flex flex-col overflow-clip outline-none"
+        :class="full ? 'top-0' : 'max-h-[85dvh] rounded-t-[10px]'"
       >
-        <div aria-hidden="true" class="mx-auto mt-2 h-1 w-10 shrink-0 bg-line-strong" />
-        <header class="flex shrink-0 items-center justify-between gap-3 pt-1 pr-1.5 pb-2 pl-4">
-          <h2 :id="titleId" class="min-w-0 truncate font-display text-base uppercase tracking-[1px]">{{ title }}</h2>
+        <header class="on-stripes flex shrink-0 items-center gap-3 px-4 py-3.5">
+          <div class="@container min-w-0 flex-1">
+            <h2 :id="titleId" class="title-fit font-display whitespace-nowrap" style="--max: 3.5rem" :style="{ '--em': lineEm(title) }">{{ title }}</h2>
+          </div>
           <button
             type="button"
             :aria-label="closeLabel"
-            class="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-(--dur-1) hover:text-ink active:translate-y-px"
+            class="press grid size-12 shrink-0 cursor-pointer place-items-center rounded-lg bg-control text-white"
             @click="emit('close')"
           >
-            <Icon name="close" />
+            <Icon name="close" :size="24" />
           </button>
         </header>
         <div
           ref="box"
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+          :class="$slots.footer ? 'pb-4' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'"
           @scroll.passive="onBoxScroll"
         >
-          <slot />
+          <!-- The space above is inside of the box: a padding of the box itself would also hold a sticky heading 16px lower. -->
+          <div class="flex min-h-full flex-col pt-4"><slot /></div>
         </div>
+        <footer v-if="$slots.footer" class="shrink-0"><slot name="footer" /></footer>
       </section>
     </Transition>
   </dialog>

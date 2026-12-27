@@ -356,6 +356,7 @@
       "title": "Champion",
       "city": "Indigo Plateau",
       "specialty": "normal",
+      "isMixed": true,
       "team": [
         {
           "id": 18,
@@ -388,7 +389,7 @@
           "level": 63
         }
       ],
-      "note": "Shown for a Bulbasaur run. Blue's ace is always the starter strong against yours (Lv 63), backed by two of Exeggutor / Arcanine / Gyarados (Lv 61).",
+      "note": "The team if you began with Bulbasaur. His last Pokémon is always the starter that beats yours, at level 63, and two of Exeggutor, Arcanine and Gyarados come with it, at level 61.",
       "sprite": "blue"
     }
   ],
@@ -556,7 +557,7 @@
           "level": 42
         }
       ],
-      "note": "Double battle — bring two strong attackers.",
+      "note": "Double battle. Bring two strong attackers.",
       "sprite": "tateandliza"
     },
     {
@@ -974,7 +975,7 @@
           "level": 42
         }
       ],
-      "note": "Double battle — four Pokémon this time, much tougher than in Ruby/Sapphire.",
+      "note": "Double battle. Four Pokémon this time, much tougher than in Ruby and Sapphire.",
       "sprite": "tateandliza"
     },
     {

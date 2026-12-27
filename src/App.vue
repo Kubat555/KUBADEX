@@ -1,11 +1,13 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { START_LOCATION, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
-import SearchPalette from './components/SearchPalette.vue'
-import { onPageAfterEnter } from './lib/pageTransition'
+import { cartridge } from './lib/cartridges'
+import { reloadWhenOnline } from './lib/lostChunk'
+import { onPageAfterEnter, onPageEnter } from './lib/pageTransition'
+import { pageKey } from './router'
 
 // heavy lists stay alive for an instant Back; their state itself lives in the URL
 const CACHED_PAGES = ['PokedexView', 'MovedexView', 'MapExplorerView']
@@ -14,14 +16,34 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const mainEl = ref(null)
-const paletteOpen = ref(false)
 
-// Pages with `meta.titleKey` get "<title> — KUBADEX"; a page without it (the pokemon entry) sets its own title.
+// The search is not a part of the first screen: its code comes right after the first page, so that it is there for whoever
+// presses ⌘K and types at once, or with an earlier opening. It is asked for once: a load that failed stays failed.
+const SearchPalette = shallowRef(null)
+const paletteOpen = ref(false)
+let paletteCode
+function loadPalette() {
+  paletteCode ??= import('./components/SearchPalette.vue').then((module) => { SearchPalette.value = module.default })
+  return paletteCode
+}
+router.isReady().then(loadPalette).catch(() => {}) // no network: the next opening loads the page anew
+watch(paletteOpen, (open) => {
+  if (!open) return
+  loadPalette().catch(() => {
+    paletteOpen.value = false
+    reloadWhenOnline()
+  })
+})
+
+// Pages with `meta.titleKey` get "<title> · <game> — KUBADEX", those without a game "<title> — KUBADEX"; a page without the
+// key (the pokemon entry) sets its own title.
 // Set as soon as the navigation is confirmed, not after the transition: a tab opened in the background runs
 // no transition until it is shown, and its title is exactly what the user sees of it meanwhile.
 function applyTitle(to) {
   const key = to.meta.titleKey
-  if (key) document.title = `${t(key)} — KUBADEX`
+  if (!key) return
+  const game = cartridge(to.params.game)?.name
+  document.title = `${t(key)}${game ? ` · ${game}` : ''} — KUBADEX`
 }
 watch(locale, () => applyTitle(route))
 
@@ -65,32 +87,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 <template>
   <a
     href="#main"
-    class="skip-link rounded-lg border border-line-strong bg-surface-2 px-4 py-2.5 font-display text-base uppercase text-ink shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
+    class="skip-link rounded-lg bg-accent px-4 py-3 font-bold text-on-light"
     @click.prevent="skipToContent"
   >{{ t('nav.skip') }}</a>
 
-  <div class="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:pb-0">
+  <div class="flex min-h-screen flex-col pb-[calc(var(--tabbar)+env(safe-area-inset-bottom))] sm:pb-0">
     <AppHeader @search="paletteOpen = true" />
-    <main id="main" ref="mainEl" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
-      <RouterView v-slot="{ Component }">
-        <Transition name="page" mode="out-in" @after-enter="onAfterEnter">
+    <!-- As wide as the window: the side margins are those of the page (`wrap`), a band has none. At least one screen high, so
+         that the footer does not show up and move away while a page loads. -->
+    <main id="main" ref="mainEl" tabindex="-1" class="min-h-svh w-full flex-1">
+      <RouterView v-slot="{ Component, route: shown }">
+        <Transition name="page" mode="out-in" @enter="onPageEnter" @after-enter="onAfterEnter">
           <KeepAlive :include="CACHED_PAGES" :max="3">
-            <component :is="Component" />
+            <component :is="Component" :key="pageKey(shown)" />
           </KeepAlive>
         </Transition>
       </RouterView>
     </main>
-    <footer class="border-t border-line px-4 py-5 text-center text-xs text-dim">
-      <i18n-t keypath="footer.text" tag="p" scope="global" class="mx-auto max-w-3xl text-pretty">
+    <footer class="text-sm leading-normal text-soft">
+      <i18n-t keypath="footer.text" tag="p" scope="global" class="wrap py-7 text-pretty sm:py-8">
         <template #source>
-          <a href="https://pokeapi.co" target="_blank" rel="noopener" class="text-muted underline decoration-line2 hover:text-ink">PokéAPI</a>
+          <a href="https://pokeapi.co" target="_blank" rel="noopener" class="text-white underline">PokéAPI</a>
         </template>
       </i18n-t>
     </footer>
   </div>
 
   <BottomNav @search="paletteOpen = true" />
-  <SearchPalette :open="paletteOpen" @close="paletteOpen = false" />
+  <component :is="SearchPalette" v-if="SearchPalette" :open="paletteOpen" @close="paletteOpen = false" />
 </template>
 
 <style>
@@ -105,9 +129,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 /* <main> takes focus only programmatically (after a navigation, skip link); a frame around the whole page is noise */
 #main:focus { outline: none; }
 
-/* keyboard focus never lands under the fixed bottom bar (phone) or the sticky header (wider) */
-html { scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
-@media (width >= 640px) {
-  html { scroll-padding-top: 4.5rem; scroll-padding-bottom: 0; }
+/* Keyboard focus never lands under the fixed bottom bar (phone) or the sticky header (wider). In rem, as the classes that show
+   and hide them. */
+html { scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+@media (width >= 40rem) {
+  html { scroll-padding-top: calc(var(--header) + 1rem); scroll-padding-bottom: 0; }
 }
 </style>

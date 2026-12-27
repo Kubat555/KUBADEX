@@ -1,8 +1,7 @@
 <script setup>
-// One of N (radio group): a raised `surface-2` plate and a 2px red indicator mark the choice.
+// One of N (radio group): the chosen one is a white plate in a dark track. Many options wrap into lines.
 // Roving tabindex: Tab reaches the group once, arrows move the choice and the focus (wrapping at the ends).
-// Sized to the labels; with `w-full` the options split the row evenly, never narrower than their label.
-// Height follows the control scale: `md` 40px (default), `sm` 32px for tight rows such as the header.
+// `md` is 52px high with buttons of 44 (default), `sm` 40px for tight rows: there a finger still gets 44.
 const props = defineProps({
   modelValue: { type: [String, Number, Boolean], default: null },
   options: { type: Array, required: true }, // [{ value, label }]
@@ -41,8 +40,7 @@ function onKeydown(e, i) {
   <div
     role="radiogroup"
     :aria-label="label"
-    class="inline-flex gap-0.5 rounded-lg border border-line-strong bg-surface-1 p-[3px]"
-    :class="size === 'sm' ? 'h-8' : 'h-10'"
+    class="inline-flex flex-wrap gap-0.5 rounded-lg bg-control p-1"
   >
     <button
       v-for="(o, i) in options"
@@ -52,20 +50,15 @@ function onKeydown(e, i) {
       role="radio"
       :aria-checked="o.value === modelValue"
       :tabindex="tabStop(i) ? 0 : -1"
-      class="relative min-w-max flex-1 rounded font-display text-base uppercase leading-none whitespace-nowrap transition-colors duration-(--dur-2) ease-out active:translate-y-px"
+      class="relative cursor-pointer rounded-md font-bold whitespace-nowrap focus-visible:z-1"
       :class="[
-        size === 'sm' ? 'px-2' : 'px-3',
-        o.value === modelValue ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface-2/50 hover:text-ink',
+        size === 'sm' ? 'min-h-8 px-3 text-[0.9375rem] pointer-coarse:min-h-11' : 'min-h-11 px-4 text-base',
+        o.value === modelValue ? 'bg-white text-on-light' : 'press text-white',
       ]"
       @click="select(i)"
       @keydown="onKeydown($event, i)"
     >
       {{ o.label }}
-      <span
-        aria-hidden="true"
-        class="absolute inset-x-2 bottom-0.5 h-0.5 bg-dexglow transition-opacity duration-(--dur-2) ease-out"
-        :class="o.value === modelValue ? 'opacity-100' : 'opacity-0'"
-      />
     </button>
   </div>
 </template>

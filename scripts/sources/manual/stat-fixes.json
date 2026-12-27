@@ -1,0 +1,8 @@
+[
+  { "pokemon": "cryogonal", "replacePast": { "until": 6, "stats": { "hp": 70, "atk": 50, "def": 30 } } },
+  { "pokemon": "starmie-mega", "statsBy": { "vgs": ["legends-za", "mega-dimension"], "stats": { "hp": 60, "atk": 140, "def": 105, "spa": 130, "spd": 105, "spe": 120 } } },
+  { "pokemon": "mawile-mega", "statsBy": { "vgs": ["legends-za", "mega-dimension"], "stats": { "hp": 50, "atk": 147, "def": 125, "spa": 55, "spd": 95, "spe": 50 } } },
+  { "pokemon": "meditite", "statsBy": { "vgs": ["legends-za", "mega-dimension"], "stats": { "hp": 30, "atk": 56, "def": 55, "spa": 40, "spd": 55, "spe": 60 } } },
+  { "pokemon": "medicham", "statsBy": { "vgs": ["legends-za", "mega-dimension"], "stats": { "hp": 60, "atk": 84, "def": 75, "spa": 60, "spd": 75, "spe": 80 } } },
+  { "pokemon": "medicham-mega", "statsBy": { "vgs": ["legends-za", "mega-dimension"], "stats": { "hp": 60, "atk": 140, "def": 85, "spa": 80, "spd": 85, "spe": 100 } } }
+]

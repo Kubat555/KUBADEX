@@ -18,8 +18,8 @@ export function ruPlural(choice, choicesLength) {
   return Math.min(form + (hasZero ? 1 : 0), choicesLength - 1)
 }
 
-// The initial locale comes from the prefs store (saved or detected language), but the store needs the active Pinia,
-// which does not exist yet when this module is evaluated: main.js aligns it with `setLocale(prefs.locale)` before mounting.
+// Always English for now (see main.js). The saved or detected language is in the prefs store, which needs the active Pinia:
+// that does not exist yet when this module is evaluated.
 export const i18n = createI18n({
   legacy: false,
   locale: 'en',

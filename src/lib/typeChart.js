@@ -27,20 +27,31 @@ const chart = {
 
 export const effectiveness = (attacker, defender) => chart[attacker]?.[defender] ?? 1
 
-/** Defensive multipliers for a pokemon's type combo: { typeName: multiplier } */
-export function defenseProfile(types) {
+// The species of Gen 3 whose only ability is Levitate: Gastly, Haunter, Gengar, Koffing, Weezing, Misdreavus, Unown, Vibrava,
+// Flygon, Lunatone, Solrock, Baltoy, Claydol, Duskull, Chimecho, Latias, Latios.
+export const LEVITATES = [92, 93, 94, 109, 110, 200, 201, 329, 330, 337, 338, 343, 344, 355, 358, 380, 381]
+
+/** `abilities` for defenseProfile() where the files of the Pokémon are not loaded: the rows of loadRows() have no abilities. */
+export const knownAbilities = (species) => (LEVITATES.includes(species) ? ['levitate'] : [])
+
+/**
+ * Defensive multipliers for a pokemon's type combo: { typeName: multiplier }. `era`: a chart of type-charts.json.
+ * `abilities`: the slugs of all it can have. If the only one is Levitate, Ground moves never hit it.
+ */
+export function defenseProfile(types, era = { types: TYPES, chart }, abilities = []) {
   const out = {}
-  for (const atk of TYPES) {
+  for (const atk of era.types) {
     let m = 1
-    for (const def of types) m *= effectiveness(atk, def)
+    for (const def of types) m *= era.chart[atk]?.[def] ?? 1
     out[atk] = m
   }
+  if (abilities.length === 1 && abilities[0] === 'levitate') out.ground = 0
   return out
 }
 
 /** Group a defense profile into buckets for display. */
-export function matchupBuckets(types) {
-  const profile = defenseProfile(types)
+export function matchupBuckets(types, era, abilities = []) {
+  const profile = defenseProfile(types, era, abilities)
   const buckets = { 4: [], 2: [], 0.5: [], 0.25: [], 0: [] }
   for (const [t, m] of Object.entries(profile)) if (m !== 1) buckets[m]?.push(t)
   return buckets

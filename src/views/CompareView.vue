@@ -1,208 +1,390 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, shallowRef, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { loadPokemon, loadAbilities, loadIndex, spriteUrl } from '../lib/api'
-import { TYPES, defenseProfile } from '../lib/typeChart'
-import { dexNo, statTotal, STAT_ORDER, fmtMult, maxDexId } from '../lib/utils'
+import { artUrl, loadAbilityNames, loadEntry, loadRows } from '../lib/api'
+import { cartridge } from '../lib/cartridges'
+import { eraAbilities, pickRow } from '../lib/gameDex'
+import { nameOf, sublineOf } from '../lib/names'
+import { pokemonPath } from '../lib/paths'
+import { lineEm } from '../lib/titleSize'
+import { defenseProfile } from '../lib/typeChart'
+import { dexNo, STAT_ORDER } from '../lib/utils'
 import { writeJSON } from '../lib/storage'
-import TypeBadge from '../components/TypeBadge.vue'
+import { useMedia } from '../composables/useMedia'
+import DamageTable from '../components/DamageTable.vue'
 import PokemonPicker from '../components/PokemonPicker.vue'
-import PageHeader from '../components/ui/PageHeader.vue'
+import StatRadar, { tonesOf } from '../components/StatRadar.vue'
+import TypeBadge from '../components/TypeBadge.vue'
+import Band from '../components/ui/Band.vue'
+import Btn from '../components/ui/Btn.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
-import Skeleton from '../components/ui/Skeleton.vue'
+import GameSprite from '../components/ui/GameSprite.vue'
 import Icon from '../components/ui/Icon.vue'
+import SearchField from '../components/ui/SearchField.vue'
+import porygon from '../assets/shell/porygon2.webp'
+
+const props = defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const mons = ref([])
-const abilitydex = ref({})
+const isPhone = useMedia('(width < 40rem)')
+const hasSlimRadar = useMedia('(64rem <= width < 80rem)')
 
-// the highest valid id comes from the loaded index, not from a fixed dex size
-const maxId = ref(0)
-onMounted(async () => (maxId.value = maxDexId(await loadIndex())))
+const PLACES = 3
 
-const ids = computed(() =>
-  String(route.query.p ?? '')
-    .split(',')
-    .map(Number)
-    .filter((n) => n >= 1 && n <= maxId.value)
-    .slice(0, 3),
-)
+const rows = shallowRef(null)
+const mons = shallowRef([])
+const failed = ref(false) // something could not be loaded: an error with a retry
 
-// the menu's COMPARE link reopens the last comparison of this tab (not while leaving: the route has changed by then)
-watch(ids, (list) => {
-  if (route.name === 'compare') writeJSON('last-query:compare', list.length ? { p: list.join(',') } : {}, 'session')
+/** What the page of this species shows in the game; undefined for a number that is not of a Pokémon in it. */
+function rowOf(species) {
+  const row = rows.value?.[species - 1]
+  return row?.id === species ? pickRow(rows.value, props.game, row.speciesSlug).row : undefined
+}
+
+// The query of this page: while it fades out, the route is that of the next one.
+const asked = ref(route.query.p ?? '')
+watch(() => route.query.p, (p) => { if (route.name === 'compare') asked.value = p ?? '' })
+
+const ids = computed(() => {
+  const numbers = String(asked.value).split(',').map(Number)
+  return [...new Set(numbers)].filter(rowOf).slice(0, PLACES)
 })
 
-// Answers are applied only for the ids they were asked for: when the ids change while a load is running
+// the menu's COMPARE link reopens the last comparison of this tab
+watch(ids, (list) => writeJSON('last-query:compare', list.length ? { p: list.join(',') } : {}, 'session'))
+
+// Answers are applied only for the ids they were asked for: when the ids or the game change while a load is running
 // (a quick add / remove, Back), the late answer is dropped, so the page always shows what the URL asks for.
 let request = 0
 const loading = ref(false)
-watch(
-  ids,
-  async (list) => {
-    if (route.name !== 'compare') return // leaving the page: keep what is on screen
-    const token = ++request
-    loading.value = true
-    try {
-      const [abilities, loaded] = await Promise.all([loadAbilities(), Promise.all(list.map(loadPokemon))])
-      if (token !== request) return
-      abilitydex.value = abilities
-      mons.value = loaded
-    } finally {
-      if (token === request) loading.value = false
-    }
-  },
-  { immediate: true },
-)
+async function load() {
+  const token = ++request
+  const { game } = props
+  loading.value = true
+  try {
+    rows.value ??= await loadRows()
+    if (token !== request) return
+    const picked = ids.value.map(rowOf)
+    const [abilityNames, ...entries] = await Promise.all([loadAbilityNames(), ...picked.map(({ slug }) => loadEntry(slug))])
+    if (token !== request) return
+    const tones = tonesOf(picked)
+    mons.value = picked.map((row, i) => {
+      const abilities = eraAbilities(entries[i], game).map(({ slug }) => slug)
+      return {
+        row,
+        tone: tones[i],
+        stats: Object.fromEntries(STAT_ORDER.map((stat, at) => [stat, row.stats[at]])),
+        abilityNames: abilities.map((slug) => abilityNames[slug]),
+        height: entries[i].height / 10, // the data count in decimetres and hectograms
+        weight: entries[i].weight / 10,
+        takes: defenseProfile(row.types, undefined, abilities),
+      }
+    })
+    failed.value = false
+  } catch {
+    if (token === request) failed.value = true
+  } finally {
+    if (token === request) loading.value = false
+  }
+}
+watch([asked, () => props.game], load, { immediate: true })
 
-// the URL names contenders: placeholders, not "nothing to compare", until they are loaded
-const asked = computed(() => Boolean(route.query.p))
-const waiting = computed(() => !mons.value.length && asked.value && (!maxId.value || loading.value))
-
-const setIds = (list) => router.replace({ query: list.length ? { p: list.join(',') } : {} })
+const setIds = (list) => {
+  isMoved = true
+  router.replace({ query: list.length ? { p: list.join(',') } : {} })
+}
 const add = (id) => !ids.value.includes(id) && setIds([...ids.value, id])
 const remove = (id) => setIds(ids.value.filter((x) => x !== id))
 
-// one colour per contender slot, from the palette tokens
-const COLORS = ['var(--color-dexglow)', 'var(--color-lens)', 'var(--color-good)']
+const picker = ref(null)
 
-// --- radar chart ---
-const R = 80
-const CX = 110
-const CY = 100
-const MAX = 160
-const axes = STAT_ORDER.map((s, i) => {
-  const a = (Math.PI * 2 * i) / 6 - Math.PI / 2
-  return { stat: s, x: Math.cos(a), y: Math.sin(a) }
+// The third pick takes the field away, a removal the button that was pressed: once the cards show it, the focus goes to the
+// place that is empty now, without one to the button of the last Pokémon.
+const grid = ref(null)
+let isMoved = false // by the visitor, not by Back or a link
+watch(mons, () => {
+  if (isMoved && document.activeElement === document.body) {
+    (grid.value?.querySelector(':scope > button') ?? [...grid.value?.querySelectorAll('.remove') ?? []].at(-1))?.focus()
+  }
+  isMoved = false
+}, { flush: 'post' })
+
+// Always three places: a Pokémon, a plate while the one that the URL names is loading, or an empty one that leads to the field.
+const places = computed(() => {
+  const count = rows.value ? ids.value.length : String(asked.value).split(',').filter(Boolean).length
+  return Array.from({ length: PLACES }, (_, i) => ({ mon: mons.value[i], isLoading: !mons.value[i] && i < count }))
 })
-const axisPt = (axis, r) => `${CX + axis.x * r},${CY + axis.y * r}`
-const ringPoints = (f) => axes.map((a) => axisPt(a, R * f)).join(' ')
-const monPoints = (m) =>
-  axes.map((a) => axisPt(a, R * Math.min(1, m.stats[a.stat] / MAX))).join(' ')
 
-const profiles = computed(() => mons.value.map((m) => defenseProfile(m.types)))
-const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
+// ---- who is ahead ----
+// Of several that are equal each one is; a Pokémon alone is ahead of nobody.
+const SCALE = 160 // the value of a full bar and of the outer ring of the figure; the few higher ones end there too
+const leaders = (valueOf) => {
+  if (mons.value.length < 2) return []
+  const top = Math.max(...mons.value.map(valueOf))
+  return mons.value.filter((mon) => valueOf(mon) === top)
+}
+const totalLeaders = computed(() => leaders(({ row }) => row.bst))
+const bars = computed(() => STAT_ORDER.map((stat) => {
+  const ahead = leaders(({ stats }) => stats[stat])
+  return {
+    stat,
+    ahead,
+    lines: mons.value.map((mon) => ({
+      mon,
+      value: mon.stats[stat],
+      width: `${Math.min(100, (mon.stats[stat] / SCALE) * 100)}%`,
+      isAhead: ahead.includes(mon),
+      isQuiet: ahead.length > 0 && !ahead.includes(mon),
+    })),
+  }
+}))
+
+const colorOf = ({ row }) => `var(--color-type-${row.types[0]})`
+const isLight = ({ tone }) => tone === 'white' || tone === 'yellow'
+/** The colour of the line in the figure, for all that stands beside it: the fill of a bar and what is written in it. */
+function barOf({ tone }, isQuiet = false) {
+  const light = isLight({ tone })
+  const fill = { white: '#fff', yellow: 'var(--color-accent)' }[tone] ?? `var(--color-type-${tone})`
+  return {
+    background: isQuiet ? `color-mix(in srgb, ${fill} ${light ? 60 : 48}%, var(--panel))` : fill,
+    color: light ? 'var(--color-on-light)' : null,
+  }
+}
+const spriteSet = computed(() => cartridge(props.game).spriteSet)
 </script>
 
 <template>
   <div>
-    <PageHeader :title="t('compare.title')" :accent="t('compare.accent')">
-      {{ t('compare.subtitle') }}
-      <div v-if="ids.length < 3" class="mt-3 max-w-72">
-        <PokemonPicker :exclude="ids" :placeholder="t('compare.add')" :label="t('compare.addLabel')" @pick="add" />
-      </div>
-    </PageHeader>
-
-    <div v-if="waiting" aria-busy="true" class="grid gap-4 sm:grid-cols-3">
-      <p class="sr-only">{{ t('common.loading') }}</p>
-      <Skeleton v-for="i in 3" :key="i" :h="232" :rounded="16" />
-    </div>
-
-    <EmptyState v-else-if="!mons.length" :title="t('compare.empty')" :hint="t('compare.emptyHint')" />
-
-    <template v-else>
-      <!-- contenders -->
-      <div class="grid gap-4" :class="mons.length === 1 ? 'sm:grid-cols-1' : mons.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
-        <section
-          v-for="(m, i) in mons" :key="m.id"
-          class="animate-fadeup relative rounded-2xl border bg-surface-1 p-4 text-center"
-          :style="{ borderColor: `color-mix(in srgb, ${COLORS[i]} 45%, var(--color-line))`, animationDelay: i * 60 + 'ms' }"
-        >
-          <button
-            type="button"
-            :aria-label="t('compare.remove', { name: m.label })"
-            class="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-lg text-dim transition-colors duration-(--dur-1) hover:text-dexglow active:translate-y-px"
-            @click="remove(m.id)"
-          >
-            <Icon name="close" />
-          </button>
-          <RouterLink :to="`/pokemon/${m.id}`" class="block">
-            <img :src="spriteUrl(m.id, 'art')" alt="" class="mx-auto size-28 object-contain drop-shadow-lg" />
-            <p class="num mt-1 text-sm" :style="{ color: COLORS[i] }">{{ dexNo(m.id) }}</p>
-            <p class="font-display text-2xl text-ink">{{ m.label }}</p>
-          </RouterLink>
-          <div class="mt-1.5 flex justify-center gap-1"><TypeBadge v-for="ty in m.types" :key="ty" :type="ty" size="sm" /></div>
-          <p class="mt-2 text-sm text-muted">{{ m.abilities.map((a) => abilitydex[a]?.label ?? a).join(' / ') }}</p>
-          <p class="mt-1 text-xs text-dim tabular-nums">
-            {{ t('stats.bst') }} <span class="num text-muted">{{ statTotal(m.stats) }}</span>
-            · {{ t('compare.measures', { h: m.height, w: m.weight }) }}
+    <!-- On a phone a slim Pokémon: the title leaves little room, below 360px none. The other `hidden` are for another font size in
+         the browser, where the breakpoints come at other widths and there is no place for the picture. -->
+    <Band
+      :title="t('nav.compare')"
+      :art="isPhone ? 'medicham' : 'machamp'"
+      art-class="art-compare"
+    >
+      <span class="block w-max max-w-[calc(100vw-2rem)]">{{ t('compare.lead') }}</span>
+      <template #side>
+        <div class="flex flex-col gap-2.5 max-lg:max-w-105 lg:w-90 xl:w-105">
+          <p class="flex justify-between gap-3 text-[0.9375rem] font-bold sm:text-[1.0625rem]">
+            <span aria-hidden="true">{{ t('compare.add') }}</span>
+            <span>{{ t('compare.count', { n: ids.length, max: PLACES }) }}</span>
           </p>
-        </section>
+          <SearchField v-if="ids.length === PLACES" disabled :label="t('compare.addLabel')" :placeholder="t('compare.full')" />
+          <PokemonPicker
+            v-else ref="picker"
+            :game="game" :exclude="ids"
+            :placeholder="t('compare.placeholder')" :label="t('compare.addLabel')"
+            class="relative"
+            @pick="add"
+          />
+        </div>
+      </template>
+    </Band>
+
+    <div class="wrap flex flex-col gap-11 pt-4 pb-10 sm:gap-16 sm:pt-6.5 sm:pb-18">
+      <EmptyState v-if="failed" class="on-panel rounded-[10px]" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
+        <template #picture><img :src="porygon" alt="" width="128" height="128" class="pixelated" /></template>
+        <template #actions><Btn primary :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn></template>
+      </EmptyState>
+
+      <div v-else ref="grid" class="grid grid-cols-3 gap-2 sm:gap-3.5" :aria-busy="places.some(({ isLoading }) => isLoading)">
+        <template v-for="({ mon, isLoading }, i) in places" :key="mon?.row.species ?? `place ${i}`">
+          <article v-if="mon" class="@container relative flex min-w-0 flex-col overflow-hidden rounded-[10px] bg-panel">
+            <RouterLink
+              :to="pokemonPath(game, mon.row)"
+              class="figure on-tile press flex flex-col pb-1 focus-visible:-outline-offset-4"
+              :style="{ '--tile': colorOf(mon) }"
+            >
+              <span class="font-display text-[1.3125rem] @min-[17rem]:text-[1.875rem]">{{ dexNo(mon.row.species) }}</span>
+              <span class="@container mt-6 block @min-[17rem]:mt-3.5">
+                <span
+                  class="title-fit block font-display leading-[0.84] whitespace-nowrap [--max:min(6.1875rem,26.4cqi)]"
+                  :style="{ '--em': lineEm(nameOf(mon.row)) }"
+                >{{ nameOf(mon.row) }}</span>
+              </span>
+              <span v-if="sublineOf(mon.row)" class="mt-1.5 text-[0.8125rem] leading-tight font-semibold @min-[17rem]:mt-2.5 @min-[17rem]:text-lg">{{ sublineOf(mon.row) }}</span>
+              <img :src="artUrl(mon.row.slug)" alt="" width="475" height="475" class="artwork h-0 max-w-none flex-1 object-contain" />
+            </RouterLink>
+            <button
+              type="button"
+              :aria-label="t('compare.remove', { name: nameOf(mon.row) })"
+              class="remove press absolute grid size-11 cursor-pointer place-items-center rounded-lg text-white"
+              @click="remove(mon.row.species)"
+            >
+              <Icon name="close" />
+            </button>
+
+            <div class="facts flex flex-col">
+              <p class="types-text leading-[1.3] font-semibold">{{ mon.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
+              <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-3.5">
+                <div class="types-tiles gap-2">
+                  <TypeBadge v-for="type in mon.row.types" :key="type" :type="type" class="@max-[25rem]:px-2.75 @max-[25rem]:py-1.75 @max-[25rem]:text-sm" />
+                </div>
+                <p class="flex flex-col gap-1.25 @min-[10.5rem]:flex-row @min-[10.5rem]:items-baseline @min-[10.5rem]:gap-2.5">
+                  <span class="text-[0.8125rem] leading-tight text-soft @min-[17rem]:text-sm">{{ t('compare.total') }}</span>
+                  <span
+                    class="font-display text-[2.125rem] leading-[0.8] @min-[17rem]:text-[3.5rem]"
+                    :class="{ 'text-accent': totalLeaders.includes(mon) }"
+                  >{{ mon.row.bst }}</span>
+                </p>
+              </div>
+              <!-- The longest word of an ability, "Synchronize", is 6em wide and has to fit into its column: that decides where the three
+                   columns start and how large the text is on a phone. -->
+              <dl class="data grid gap-x-3 gap-y-2.75 font-bold">
+                <div class="flex min-w-0 flex-col gap-0.5 @min-[10.5rem]:col-span-2 @min-[17rem]:gap-1 @min-[22.75rem]:col-span-1">
+                  <dt class="text-[0.8125rem] font-normal text-soft @min-[17rem]:text-sm">{{ t('pokemon.abilities', mon.abilityNames.length) }}</dt>
+                  <dd class="wrap-anywhere">{{ mon.abilityNames.join(' / ') }}</dd>
+                </div>
+                <div class="flex min-w-0 flex-col gap-0.5 @min-[17rem]:gap-1">
+                  <dt class="text-[0.8125rem] font-normal text-soft @min-[17rem]:text-sm">{{ t('pokemon.height') }}</dt>
+                  <dd>{{ t('pokemon.metres', { n: mon.height }) }}</dd>
+                </div>
+                <div class="flex min-w-0 flex-col gap-0.5 @min-[17rem]:gap-1">
+                  <dt class="text-[0.8125rem] font-normal text-soft @min-[17rem]:text-sm">{{ t('pokemon.weight') }}</dt>
+                  <dd>{{ t('pokemon.kilograms', { n: mon.weight }) }}</dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+
+          <div v-else-if="isLoading" class="min-h-80 animate-pulse rounded-[10px] bg-panel sm:min-h-100 xl:min-h-140">
+            <p class="sr-only">{{ t('common.loading') }}</p>
+          </div>
+
+          <button
+            v-else type="button"
+            class="press @container flex min-h-80 cursor-pointer flex-col items-center justify-between gap-4 rounded-[10px] bg-panel px-2 pt-6 pb-5 text-white sm:min-h-100 sm:pb-6.5"
+            @click="picker.focus()"
+          >
+            <span aria-hidden="true" class="flex flex-1 items-center font-display text-[min(20rem,120cqi)] leading-[0.72]">{{ i + 1 }}</span>
+            <span class="flex flex-col items-center gap-1.5 text-[min(0.875rem,15cqi)] leading-tight font-bold sm:text-[1.0625rem] lg:flex-row lg:gap-2.5">
+              <Icon name="plus" :size="24" />{{ t('compare.add') }}
+            </span>
+          </button>
+        </template>
       </div>
 
-      <div class="mt-5 grid gap-5 lg:grid-cols-[1fr_1.3fr]">
-        <!-- radar: a picture of the bars next to it, so screen readers skip it -->
-        <section class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 120ms">
-          <h2 class="eyebrow">{{ t('compare.radar') }}</h2>
-          <svg viewBox="-28 0 276 200" aria-hidden="true" class="mx-auto mt-2 w-full max-w-90">
-            <polygon v-for="f in [1, 0.75, 0.5, 0.25]" :key="f" :points="ringPoints(f)" fill="none" stroke="var(--color-line)" stroke-width="1" />
-            <line v-for="a in axes" :key="a.stat" :x1="CX" :y1="CY" :x2="CX + a.x * R" :y2="CY + a.y * R" stroke="var(--color-line)" stroke-width="1" />
-            <polygon
-              v-for="(m, i) in mons" :key="m.id"
-              :points="monPoints(m)"
-              :style="{ fill: `color-mix(in srgb, ${COLORS[i]} 16%, transparent)`, stroke: COLORS[i] }"
-              stroke-width="1.8"
-              stroke-linejoin="round"
-            />
-            <text
-              v-for="a in axes" :key="'t' + a.stat"
-              :x="CX + a.x * (R + 16)" :y="CY + a.y * (R + 16) + 3"
-              text-anchor="middle" fill="var(--color-muted)"
-              style="font-family: var(--font-body); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em"
-            >{{ t(`stats.${a.stat}`).toUpperCase() }}</text>
-          </svg>
-        </section>
-
-        <!-- stat bars -->
-        <section class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 160ms">
-          <h2 class="eyebrow">{{ t('compare.baseStats') }}</h2>
-          <div class="mt-4 space-y-3.5">
-            <div v-for="s in STAT_ORDER" :key="s">
-              <p class="mb-1 text-xs font-semibold text-muted">{{ t(`stats.${s}`) }}</p>
-              <div class="space-y-1">
-                <div v-for="(m, i) in mons" :key="m.id" class="flex items-center gap-2">
-                  <span class="num w-8 text-right text-sm" :class="m.stats[s] === statMax(s) && mons.length > 1 ? 'text-ink' : 'text-dim'">{{ m.stats[s] }}</span>
-                  <div aria-hidden="true" class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                    <div
-                      class="h-full rounded-full transition-[width] duration-700"
-                      :style="{ width: Math.min(100, (m.stats[s] / 180) * 100) + '%', background: COLORS[i], opacity: m.stats[s] === statMax(s) ? 1 : 0.55 }"
-                    ></div>
-                  </div>
+      <template v-if="mons.length && !failed">
+        <section class="flex flex-col gap-4 sm:gap-6">
+          <h2 class="font-display text-[2.875rem] sm:text-[4rem]">{{ t('compare.baseStats') }}</h2>
+          <div class="grid gap-2.5 sm:gap-3.5 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1fr)]">
+            <div class="flex items-center rounded-[10px] bg-panel px-4 py-4.5 sm:px-6.5 sm:py-6">
+              <StatRadar :members="mons" :max="SCALE" :small="isPhone || hasSlimRadar" />
+            </div>
+            <div class="flex flex-col justify-between gap-5 rounded-[10px] bg-panel px-4 py-4.5 sm:gap-3.5 sm:px-6.5 sm:py-6">
+              <div v-for="{ stat, ahead, lines } in bars" :key="stat" class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                <h3 class="font-display text-[1.6875rem] sm:w-24 sm:shrink-0 sm:text-[2rem]">{{ t(`stats.${stat}`) }}</h3>
+                <div class="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+                  <ul class="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.25">
+                    <li
+                      v-for="{ mon, value, width, isAhead, isQuiet } in lines" :key="mon.row.species"
+                      class="flex items-center gap-1.75 sm:gap-3"
+                      :class="isAhead ? 'font-bold' : 'font-medium'"
+                    >
+                      <!-- on a phone the name has a column of its own: there is no room in the bar -->
+                      <span class="w-20 shrink-0 truncate text-[0.84375rem] leading-none sm:hidden" :class="{ 'text-soft': isQuiet }">{{ nameOf(mon.row) }}</span>
+                      <span
+                        class="w-7.5 shrink-0 text-right font-display leading-5.5 sm:w-10"
+                        :class="isAhead ? 'text-[1.5625rem] text-accent sm:text-[1.875rem]' : ['text-[1.3125rem] sm:text-2xl', isQuiet && 'text-soft']"
+                      >{{ value }}</span>
+                      <span class="track relative h-5.5 min-w-0 flex-1 overflow-hidden rounded-[4px] bg-ground">
+                        <!-- in a white or yellow bar the name is dark: what does not fit into it goes on in white -->
+                        <span v-if="isLight(mon)" aria-hidden="true">{{ nameOf(mon.row) }}</span>
+                        <span
+                          class="flex h-full items-center rounded-[4px] pl-2.25 text-sm leading-none whitespace-nowrap"
+                          :style="{ width, ...barOf(mon, isQuiet) }"
+                        ><span class="max-sm:hidden">{{ nameOf(mon.row) }}</span></span>
+                      </span>
+                    </li>
+                  </ul>
+                  <!-- who is ahead; of several that are equal nobody. The narrowest phones need the place for the bars. -->
+                  <span
+                    v-if="mons.length > 1"
+                    class="grid size-19 shrink-0 place-items-center overflow-hidden rounded-lg max-[22.4rem]:hidden"
+                    :class="{ 'bg-control [--control:var(--line)]': ahead.length > 1 }"
+                    :style="ahead.length === 1 ? barOf(ahead[0]) : null"
+                  >
+                    <template v-if="ahead.length === 1">
+                      <GameSprite :set="spriteSet" :slug="ahead[0].row.slug" :box="64" />
+                      <span class="sr-only">{{ t('compare.leads', { name: nameOf(ahead[0].row) }) }}</span>
+                    </template>
+                    <span v-else class="font-display text-[2rem]">{{ t('compare.tie') }}</span>
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </section>
-      </div>
 
-      <!-- defensive matchups -->
-      <section class="animate-fadeup mt-5 rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 200ms">
-        <h2 class="eyebrow">{{ t('compare.damageTaken') }}</h2>
-        <div class="scrollbar-thin mt-3 overflow-x-auto">
-          <table class="w-full min-w-130 text-sm">
-            <thead>
-              <tr class="border-b border-line text-left">
-                <th scope="col" class="eyebrow py-2 pr-3">{{ t('compare.vs') }}</th>
-                <th v-for="(m, i) in mons" :key="m.id" scope="col" class="py-2 pr-3 font-display text-base font-normal uppercase" :style="{ color: COLORS[i] }">{{ m.label }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="ty in TYPES" :key="ty" class="border-b border-line/40">
-                <th scope="row" class="py-2 pr-3 text-left font-normal"><TypeBadge :type="ty" size="sm" /></th>
-                <td v-for="(m, i) in mons" :key="m.id" class="py-2 pr-3">
-                  <span
-                    class="num inline-block rounded px-1.5 py-0.5 text-base"
-                    :class="profiles[i][ty] > 1 ? 'bg-bad/12 text-bad' : profiles[i][ty] === 0 ? 'bg-immune/12 text-immune' : profiles[i][ty] < 1 ? 'bg-good/12 text-good' : 'text-dim'"
-                  >×{{ fmtMult(profiles[i][ty]) }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </template>
+        <section class="flex flex-col gap-4 sm:gap-6">
+          <h2 class="font-display text-[2.875rem] sm:text-[4rem]">{{ t('compare.damageTaken') }}</h2>
+          <DamageTable :game="game" :members="mons" :label="t('compare.damageTaken')" />
+        </section>
+      </template>
+    </div>
   </div>
 </template>
+
+<style>
+/* The place of the picture in the band, counted from the edges of the `wrap`. */
+.art-compare {
+  @media (width < 23.4rem) { display: none; }
+  @media (1281px <= width < 80rem) { display: none; }
+  @media (1441px <= width < 90rem) { display: none; }
+  @media (40rem <= width < 639px) { display: none; }
+  @media (64rem <= width < 1023px) { display: none; }
+  @media (80rem <= width < 1279px) { display: none; }
+  @media (width < 40rem) { top: 0.125rem; right: -1.625rem; width: 8.875rem; }
+  @media (40rem <= width < 64rem) { top: 0.25rem; right: -1rem; width: 15rem; }
+  @media (64rem <= width < 80rem) { top: -0.25rem; right: 24.25rem; width: 18rem; }
+  @media (80rem <= width < 90rem) { top: -0.25rem; right: 29.75rem; width: 21rem; }
+  @media (width >= 90rem) { top: -0.125rem; right: 31.375rem; width: 23.75rem; }
+}
+</style>
+
+<style scoped>
+.track > [aria-hidden] {
+  position: absolute; inset: 0; display: flex; align-items: center; padding-left: 0.5625rem; font-size: 0.875rem; line-height: 1; white-space: nowrap;
+  @media (width < 40rem) { display: none; }
+  & + * { position: relative; overflow: hidden; }
+}
+/* The types are tiles where two wide ones and the total fit into one line in every card, else a text: the three cards keep in step. */
+.types-text {
+  font-size: min(0.84375rem, 15cqi);
+  @container (width >= 17rem) { font-size: 1.125rem; }
+  @media (width >= 80rem) { display: none; }
+}
+.types-tiles {
+  display: none;
+  @media (width >= 80rem) { display: flex; }
+}
+/* the card of a Pokémon: narrow on a phone, wide from 17rem */
+.figure {
+  height: 13.375rem; padding-inline: 0.5625rem; padding-top: 0.875rem;
+  @media (width >= 40rem) { height: 18rem; }
+  @media (width >= 64rem) { height: 25rem; }
+  @media (width >= 80rem) { height: 31.25rem; }
+  @container (width >= 17rem) { padding-inline: 1.625rem; padding-top: 1.5rem; }
+}
+.artwork {
+  margin-inline: -0.5625rem; width: calc(100% + 1.125rem); scale: 1.07;
+  @container (width >= 17rem) { margin-inline: -1.625rem; width: calc(100% + 3.25rem); }
+}
+.remove {
+  top: 0; right: 0;
+  @container (width >= 17rem) { top: 0.875rem; right: 0.875rem; background-color: rgb(0 0 0 / 0.24); }
+}
+.facts {
+  gap: 0.6875rem; padding-inline: 0.5625rem; padding-top: 0.75rem; padding-bottom: 0.875rem;
+  @container (width >= 17rem) { gap: 1.375rem; padding-inline: 1.625rem; padding-top: 1.375rem; padding-bottom: 1.625rem; }
+}
+.data {
+  font-size: min(0.9375rem, 13.3cqi); line-height: 1.25;
+  @container (width >= 10.5rem) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container (width >= 17rem) { font-size: 1.125rem; }
+  @container (width >= 22.75rem) { grid-template-columns: 1.2fr 1fr 1fr; }
+}
+</style>

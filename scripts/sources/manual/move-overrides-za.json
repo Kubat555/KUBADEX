@@ -1,0 +1,10 @@
+[
+  { "move": "quick-attack", "field": "power", "value": 30, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "mach-punch", "field": "power", "value": 30, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "bullet-punch", "field": "power", "value": 30, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "aqua-jet", "field": "power", "value": 30, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "storm-throw", "field": "power", "value": 65, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "dual-chop", "field": "power", "value": 45, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "dual-wingbeat", "field": "power", "value": 45, "vgs": ["legends-za", "mega-dimension"] },
+  { "move": "growth", "field": "type", "value": "grass", "vgs": ["legends-za", "mega-dimension"] }
+]
