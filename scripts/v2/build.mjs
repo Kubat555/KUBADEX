@@ -6,6 +6,7 @@
 //
 // Only the `sources` phase uses the network. The others work from its cache and check it first; `media` also reads the dexes
 // that `data` has written.
+import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { checkBuild } from './check.mjs'
 import { loadCsv } from './csv.mjs'
@@ -72,6 +73,7 @@ async function buildData(sources) {
   const { movesByVg, learnersByVg, movesEn, effectsEn } = await buildMoves({ ...sources, meta, dexFiles })
   const { locationFiles, byPokemon } = await buildEncounters({ meta })
   const { pokemonBySlug } = await buildPokemon({ meta, learnersByVg, encountersByPokemon: byPokemon })
+  addDexNumbers(pokemonBySlug, dexFiles)
   const index = await buildIndex({ meta, dexFiles, learnersByVg, pokemonBySlug })
   await writeTree(
     OUT_DATA,
@@ -83,6 +85,7 @@ async function buildData(sources) {
       ...filesIn('learners', learnersByVg),
       ...locationFiles,
       ...filesIn('pokemon', pokemonBySlug),
+      ['ev-yields.json', gen3Yields(pokemonBySlug)],
       ['text/en/moves.json', movesEn],
       ['text/en/move-effects.json', effectsEn],
       ...(await buildTexts({ pokemonBySlug })),
@@ -90,6 +93,29 @@ async function buildData(sources) {
     ]),
   )
   await writeTree(OUT_APP, buildAppData({ meta, pokemonBySlug }))
+}
+
+/**
+ * `numbers` of every pokemon/<slug>.json: regional dex → the number of the species in it, for the timeline of a Pokémon,
+ * which would need up to 23 dex files otherwise. The National number is the species id.
+ */
+function addDexNumbers(pokemonBySlug, dexFiles) {
+  const numbersOf = new Map()
+  for (const [file, entries] of dexFiles) {
+    const dex = path.basename(file, '.json')
+    if (dex === 'national') continue
+    for (const [species, number] of entries) {
+      if (!numbersOf.has(species)) numbersOf.set(species, {})
+      numbersOf.get(species)[dex] = number
+    }
+  }
+  for (const pokemon of pokemonBySlug.values()) pokemon.numbers = numbersOf.get(pokemon.species) ?? {}
+}
+
+/** Species id → its EV yield in Generation III, in the order of `meta.stats`: for the ranking of the EV hotspots. */
+function gen3Yields(pokemonBySlug) {
+  const species = [...pokemonBySlug.values()].filter(({ isDefault, evYield }) => isDefault && evYield[0]?.[0] === 3)
+  return Object.fromEntries(species.map((pokemon) => [pokemon.species, pokemon.evYield[0][1]]))
 }
 
 /** Map of name → content as entries for writeTree: `<dir>/<name>.json`. */
