@@ -80,7 +80,7 @@ const availability = computed(() =>
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="t('team.title')" :accent="t('team.accent')">
       {{ t('team.subtitle') }}
       <template v-if="filled.length" #actions>

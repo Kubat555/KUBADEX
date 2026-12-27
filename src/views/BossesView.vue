@@ -56,7 +56,7 @@ const league = computed(() => list.value.filter((b) => !b.title.startsWith('Gym'
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="t('bosses.title')" :accent="t('bosses.accent')">
       {{ t('bosses.subtitle', { game: GAMES[game].label }) }}
       <template #actions><GameTabs :game="game" /></template>

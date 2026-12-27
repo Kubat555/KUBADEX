@@ -124,7 +124,7 @@ watch(selected, () => {
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="t('moves.title')">
       {{ t('moves.subtitle') }}
       <template #actions><GameTabs :game="game" /></template>
@@ -144,7 +144,6 @@ watch(selected, () => {
           <Chip
             v-for="(c, id) in CLASS_STYLE" :key="id"
             :pressed="filters.class === id"
-            :color="c.color"
             @click="set({ class: filters.class === id ? null : id })"
           >{{ t(c.key) }}</Chip>
         </div>
@@ -163,7 +162,6 @@ watch(selected, () => {
         <Chip
           v-for="ty in TYPES" :key="ty"
           :pressed="filters.type === ty"
-          :color="`var(--color-type-${ty})`"
           @click="set({ type: filters.type === ty ? null : ty })"
         >{{ t(`types.${ty}`) }}</Chip>
       </div>
@@ -208,11 +206,11 @@ watch(selected, () => {
           <table v-else class="w-full border-separate border-spacing-0 text-sm">
             <!-- the column heads stay under the header while the page scrolls (the header is sticky from 640px) -->
             <thead>
-              <tr class="text-left *:sticky *:top-0 *:z-10 *:border-b *:border-line *:bg-surface-1 *:py-2.5 sm:*:top-14">
-                <th scope="col" class="eyebrow pl-3 pr-2 sm:pl-4 sm:pr-3">{{ t('moves.col.move') }}</th>
-                <th scope="col" class="eyebrow pr-2 sm:pr-3">{{ t('moves.col.type') }}</th>
-                <th scope="col" class="eyebrow pr-2 sm:pr-3">{{ t('moves.col.class') }}</th>
-                <th scope="col" class="eyebrow pr-2 text-right sm:pr-3" :title="t('moves.power')">{{ t('moves.col.power') }}</th>
+              <tr class="text-left *:sticky *:top-0 *:z-10 *:border-b *:border-line *:bg-surface-1 *:py-2.5 max-lg:*:text-[11px] max-lg:*:tracking-normal sm:*:top-(--header)">
+                <th scope="col" class="eyebrow pl-3 pr-2 sm:pl-4 md:pr-3">{{ t('moves.col.move') }}</th>
+                <th scope="col" class="eyebrow pr-2 md:pr-3">{{ t('moves.col.type') }}</th>
+                <th scope="col" class="eyebrow pr-2 md:pr-3">{{ t('moves.col.class') }}</th>
+                <th scope="col" class="eyebrow pr-2 text-right md:pr-3" :title="t('moves.power')">{{ t('moves.col.power') }}</th>
                 <th scope="col" class="eyebrow pr-3 text-right max-md:hidden" :title="t('moves.accuracy')">{{ t('moves.col.accuracy') }}</th>
                 <th scope="col" class="eyebrow pr-3 text-right sm:pr-4">{{ t('moves.col.tm') }}</th>
               </tr>
@@ -226,20 +224,16 @@ watch(selected, () => {
                 @click="toggleMove(m.name)"
               >
                 <td
-                  class="pl-3 pr-2 sm:pl-4 sm:pr-3"
+                  class="pl-3 pr-2 sm:pl-4 md:pr-3"
                   :class="selected === m.name ? 'shadow-[inset_2px_0_0_var(--color-dexglow)]' : null"
                 >
                   <button type="button" :aria-pressed="selected === m.name" class="rounded text-left font-medium text-ink">
                     {{ m.label }}
                   </button>
                 </td>
-                <td class="pr-2 sm:pr-3"><TypeBadge :type="m.type" size="sm" /></td>
-                <td class="pr-2 sm:pr-3">
-                  <span class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: CLASS_STYLE[m.class].color }">
-                    {{ t(CLASS_STYLE[m.class].key) }}
-                  </span>
-                </td>
-                <td class="num pr-2 text-right text-muted sm:pr-3">{{ m.power ?? '—' }}</td>
+                <td class="pr-2 md:pr-3"><TypeBadge :type="m.type" size="sm" class="max-lg:px-1.5 max-lg:py-1 max-lg:text-xs" /></td>
+                <td class="pr-2 text-muted max-lg:text-xs md:pr-3">{{ t(CLASS_STYLE[m.class].key) }}</td>
+                <td class="num pr-2 text-right text-muted md:pr-3">{{ m.power ?? '—' }}</td>
                 <td class="num pr-3 text-right text-muted max-md:hidden">{{ m.accuracy ?? '—' }}</td>
                 <td class="num pr-3 text-right text-xs sm:pr-4" :class="m.tm ? 'text-lens' : 'text-dim'">{{ m.tm ?? '·' }}</td>
               </tr>
@@ -255,7 +249,7 @@ watch(selected, () => {
         :close-label="t('common.close')"
         :content-key="selected"
         keep-when-cached
-        class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-4 sm:sticky sm:top-[4.5rem] sm:flex sm:max-h-[calc(100dvh-5.5rem)] sm:flex-col lg:p-5"
+        class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-4 sm:sticky sm:top-[calc(var(--header)+1rem)] sm:flex sm:max-h-[calc(100dvh-var(--header)-2rem)] sm:flex-col lg:p-5"
         style="animation-delay: 140ms"
         @close="onSheetClose"
       >

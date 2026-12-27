@@ -28,17 +28,29 @@
     "title": "Time",
     "accent": "Machine",
     "lead": "Pick a game and the whole site becomes its Pokédex: its Pokémon, numbers, types and sprites.",
-    "continue": "Continue"
+    "continue": "Continue",
+    "yourGame": "Your game",
+    "yourDex": "Your Pokédex",
+    "dex": "{dex}, {n} Pokémon.",
+    "rules": "Everything here follows the rules of this game.",
+    "national": "All games, {n} Pokémon.",
+    "nationalRules": "The latest forms, types and stats.",
+    "open": "Open Pokédex",
+    "first": "Every Pokémon game",
+    "firstHint": "Pick the one you play. The Pokémon, numbers, types and sprites will be those of your game.",
+    "firstNational": "National Pokédex",
+    "wallHint": "38 games from 1998 to 2025. The whole site changes with your choice.",
+    "box": "Box cover of Pokémon {name}"
   },
   "shelf": {
     "all": "All generations",
-    "allHint": "Every Pokémon and form, rules of the latest games",
+    "allHint": "National has every Pokémon and form, with the rules of the latest games.",
     "generation": "Generation {n}"
   },
   "switcher": {
     "title": "Change game",
-    "choose": "Choose a game",
-    "chip": "{game} — change game"
+    "choose": "Pick a game",
+    "chip": "{game}, change game"
   },
   "types": {
     "normal": "Normal",
@@ -73,7 +85,7 @@
   },
   "methods": {
     "level-up": "Level Up",
-    "machine": "TM / HM",
+    "machine": "TM and HM",
     "tutor": "Tutor",
     "egg": "Egg",
     "walk": "Grass / Cave",
@@ -85,42 +97,54 @@
     "gift": "Gift",
     "gift-egg": "Gift Egg",
     "only-one": "Static",
-    "feebas-tile-fishing": "Fishing — 6 hidden tiles",
+    "feebas-tile-fishing": "Fishing, 6 hidden tiles",
     "seaweed": "Seaweed (dive)",
     "npc-trade": "In-game trade",
     "pokeflute": "Poké Flute",
     "wailmer-pail": "Wailmer Pail",
     "roaming-grass": "Roaming (grass)",
     "roaming-water": "Roaming (water)",
-    "devon-scope": "Devon Scope"
+    "devon-scope": "Devon Scope",
+    "grass": "Grass",
+    "cave": "Cave"
   },
   "classes": {
-    "physical": "PHYS",
-    "special": "SPEC",
-    "status": "STAT"
+    "physical": "Physical",
+    "special": "Special",
+    "status": "Status"
   },
   "pokedex": {
     "found": "none found | {n} found | {n} found",
     "count": "{n} Pokémon",
     "inGame": "All in this game",
     "search": "Search by name or number",
-    "searchPlaceholder": "Name or number…",
+    "searchPlaceholder": "Name or number",
     "random": "Random",
     "randomHint": "Open a random Pokémon",
     "filters": "Filters",
     "dex": "Dex",
     "sort": "Sort",
-    "sortId": "Dex №",
+    "sortId": "Number",
     "sortName": "Name",
     "sortChip": "Sort: {name}",
     "type": "Type, up to two",
     "gen": "Generation",
     "genAny": "All generations",
-    "forms": "Forms",
+    "forms": "Show forms",
     "removeFilter": "Remove filter: {name}",
-    "empty": "Nothing matches these filters",
+    "empty": "Nothing matches",
     "emptyHint": "Try another name or remove a filter.",
-    "resetFilters": "Reset filters"
+    "resetFilters": "Reset filters",
+    "lead": "{n} Pokémon of {dex}, in the order of the game.",
+    "leadAll": "All {n} Pokémon of {game}.",
+    "leadNational": "All {n} Pokémon, by the rules of the latest games.",
+    "dexOption": "{dex}, {n}",
+    "show": "Show {n} Pokémon",
+    "typeTitle": "Type",
+    "sortTitle": "Sort by",
+    "formsTitle": "Forms",
+    "formsHide": "Hide",
+    "formsShow": "Show"
   },
   "dex": {
     "kalos-central": "Central Kalos",
@@ -141,11 +165,11 @@
     "hyperspace": "Hyperspace"
   },
   "wtp": {
-    "title": "Who's that Pokémon?",
+    "title": "Who’s that Pokémon?",
     "range": "Generations I–III",
     "guessLabel": "Your guess",
-    "placeholder": "Your guess…",
-    "submit": "Go",
+    "placeholder": "Your guess",
+    "submit": "Guess",
     "wrong": "Nope, that’s not it!",
     "unknown": "No such Pokémon in this dex…",
     "hint": "Hint",
@@ -178,15 +202,15 @@
     "kilograms": "{n} kg",
     "abilities": "Ability | Abilities",
     "hidden": "hidden",
-    "total": "Total",
+    "total": "Total {n}",
     "sections": {
       "stats": "Base stats",
-      "matchups": "Type matchups",
+      "matchups": "Damage taken",
       "forms": "Forms",
       "evolution": "Evolution",
       "where": "Where to find",
       "moves": "Moves",
-      "training": "Training & breeding",
+      "training": "Training and breeding",
       "catch": "Catch calculator"
     },
     "matchups": {
@@ -203,10 +227,11 @@
       "notWild": "Not found in the wild in {game}.",
       "evolve": "Evolves from {name}, which can be obtained in {game}.",
       "trade": "Trade it in from a version where it or a pre-evolution can be obtained:",
-      "none": "Neither it nor its pre-evolutions appear in the wild in any of the five games — it comes from breeding, an in-game trade or an event.",
+      "none": "Neither it nor its pre-evolutions appear in the wild in any of the five games. It comes from breeding, an in-game trade or an event.",
       "special": "Special",
       "level": "Lv {lv}",
-      "offMap": "Places outside the {map} town map are only in the list."
+      "offMap": "Places outside the {map} town map are only in the list.",
+      "title": "Not in the wild"
     },
     "moves": {
       "empty": "No {method} moves in {game}.",
@@ -214,8 +239,8 @@
       "move": "Move",
       "type": "Type",
       "class": "Class",
-      "power": "Pwr",
-      "accuracy": "Acc",
+      "power": "Power",
+      "accuracy": "Acc.",
       "pp": "PP",
       "classNote": "In Gen 3 a move is physical or special by its type, not by the move itself."
     },
@@ -234,23 +259,24 @@
     },
     "soon": "Evolutions and moves are coming here later.",
     "notInGame": "{name} is not in {game}",
-    "openNational": "Open in National"
+    "openNational": "Open in National",
+    "category": "Category"
   },
   "moves": {
     "title": "Movedex",
     "subtitle": "Every Gen 3 move — pick one to see every Pokémon that learns it.",
-    "search": "Search moves",
-    "placeholder": "Move name…",
-    "classFilter": "Damage class",
+    "search": "Name of a move",
+    "placeholder": "Name of a move",
+    "classFilter": "Class",
     "typeFilter": "Type",
-    "tmOnly": "TM / HM only",
+    "tmOnly": "TM and HM only",
     "count": "{n} move | {n} moves",
     "col": {
       "move": "Move",
       "type": "Type",
       "class": "Class",
-      "power": "Pwr",
-      "accuracy": "Acc",
+      "power": "Power",
+      "accuracy": "Acc.",
       "tm": "TM"
     },
     "power": "Power",
@@ -261,35 +287,61 @@
     "selectTitle": "Select a move",
     "selectHint": "to see who learns it in {game}",
     "nobody": "Nobody learns it in {game}.",
-    "empty": "No moves found",
+    "empty": "Nothing matches",
     "emptyHint": "Try another name or reset the filters.",
-    "resetFilters": "Reset filters"
+    "resetFilters": "Reset filters",
+    "lead": "All {n} moves of {game}.",
+    "leadPick": "Pick one to see who learns it.",
+    "classAll": "All",
+    "machines": "Machines",
+    "show": "Show {n} move | Show {n} moves",
+    "kind": "{type}, {class}",
+    "learnersTitle": "Learners",
+    "level": "Level {n}",
+    "showAll": "Show all {n}",
+    "by": {
+      "level": "learns it by level | learn it by level",
+      "machine": "learns it from {tm} | learn it from {tm}",
+      "egg": "gets it as an egg move | get it as an egg move",
+      "tutor": "learns it from a tutor | learn it from a tutor",
+      "other": "learns it another way | learn it another way"
+    }
   },
   "map": {
     "title": "Map",
     "accent": "Explorer",
     "subtitle": "Pick any place to see every wild Pokémon there, per version.",
     "places": "Places",
-    "offMap": "Off-map areas",
+    "offMap": "Not on the map",
     "selectTitle": "Select a location",
-    "selectHint": "Cities, routes, caves and forests — each lists its wild Pokémon.",
-    "none": "No wild encounters recorded here",
+    "selectHint": "Pick a town, a route, a cave or a forest to see its wild Pokémon.",
+    "none": "Nothing wild here in {game}",
     "encounter": "Lv {lv} · {chance}%",
     "tipHint": "Click for encounters",
     "legend": {
-      "city": "City",
+      "city": "Town",
       "route": "Route",
       "water": "Water",
       "cave": "Cave",
       "forest": "Forest",
-      "event": "Event"
-    }
+      "event": "Event",
+      "landmark": "Landmark"
+    },
+    "lead": "Pick a place on the map of {region} to see every wild Pokémon there.",
+    "leadTap": "Tap a place to see every wild Pokémon there.",
+    "wildOn": "Wild on {place}",
+    "wildIn": "Wild in {place}",
+    "version": "{game}, {n}",
+    "level": "Lv {lv}",
+    "chance": "{n}%",
+    "mon": "{name}, {way}, Lv {lv}, {chance}%",
+    "legendTitle": "Legend"
   },
   "bosses": {
     "title": "Gyms",
     "accent": "& League",
     "subtitle": "Every boss battle of {game} in order — teams, levels and what to bring.",
-    "gyms": "Gym Leaders",
+    "gyms": "Gym leaders",
     "league": "Elite Four & Champion",
     "bring": "Bring",
     "lv": "Lv {n}",
@@ -298,24 +350,40 @@
       "gymLeaders": "Gym Leaders",
       "eliteFour": "Elite Four",
       "champion": "Champion"
-    }
+    },
+    "lead": "Every boss battle of {game} in order: teams, levels and what to bring.",
+    "leadShort": "Every battle in order: teams, levels, what to bring.",
+    "levels": "Levels {min} to {max}",
+    "placeLevels": "{place}, levels {min} to {max}",
+    "level": "Level {n}"
   },
   "ev": {
     "title": "EV",
     "accent": "Hotspots",
     "subtitle": "Best places to grind effort values — ranked by expected EVs per wild encounter, computed from real encounter tables. One-time encounters are left out.",
     "stat": "Stat",
-    "empty": "No good spots for this stat",
-    "emptyHint": "Try another version.",
-    "perEncounter": "{stat} EV / encounter",
+    "empty": "No good spots",
+    "emptyHint": "Try another stat or another game.",
+    "perEncounter": "{stat} EV per encounter",
     "yield": "+{ev} EV · {chance}%",
-    "footnote": "Expected EVs assume one knock-out per encounter at the listed method. Macho Brace doubles the gain; Pokérus doubles it again."
+    "footnote": "Expected EVs assume one knock-out per encounter at the listed method. Macho Brace doubles the gain; Pokérus doubles it again.",
+    "heading": "EV hotspots",
+    "lead": "The best places to raise one stat, by effort values (EV) per wild encounter.",
+    "leadShort": "The best places to raise one stat with effort values.",
+    "per": "per encounter",
+    "gain": "+{n} EV",
+    "mon": "{name}, +{ev} EV, {chance}%",
+    "notes": {
+      "once": "One knock-out per encounter, met the listed way. One-time encounters are left out.",
+      "brace": "Macho Brace doubles the gain.",
+      "pokerus": "Pokérus doubles it again."
+    }
   },
   "compare": {
     "title": "Compare",
     "accent": "Pokémon",
     "subtitle": "Put up to three side by side — stats, typing and defensive matchups.",
-    "add": "Add a Pokémon…",
+    "add": "Add a Pokémon",
     "addLabel": "Add a Pokémon to compare",
     "empty": "Nothing to compare yet",
     "emptyHint": "Pick a Pokémon above to start comparing.",
@@ -324,7 +392,17 @@
     "radar": "Stat radar",
     "baseStats": "Base stats",
     "damageTaken": "Damage taken",
-    "vs": "Vs"
+    "vs": "Vs",
+    "lead": "Up to three Pokémon side by side.",
+    "count": "{n} of {max}",
+    "placeholder": "Name or number",
+    "full": "Remove one to add another",
+    "total": "Total",
+    "leads": "{name} leads",
+    "col": {
+      "pokemon": "Pokémon",
+      "attack": "Attack"
+    }
   },
   "team": {
     "title": "Team",
@@ -338,19 +416,25 @@
     "empty": "Your team is empty",
     "emptyHint": "Add Pokémon to see its coverage analysis.",
     "sharedWeak": "Shared weaknesses",
-    "sharedWeakHint": "Several members fall to:",
-    "noStab": "No super-effective STAB vs",
+    "sharedWeakHint": "Two or more members take extra damage from these.",
+    "noStab": "No strong attack against",
     "defense": "Defensive coverage",
-    "defenseHint": "For each attacking type — who on your team takes extra damage, and who walls it.",
+    "defenseHint": "How hard each type of attack hits each member.",
     "col": {
       "attack": "Attack",
       "weak": "Weak",
       "resist": "Resist / immune"
     },
-    "availability": "Team availability by version",
-    "availabilityHint": "Whether each member appears in that game's dex or wild areas (trades not counted).",
+    "availability": "Where to find them",
+    "availabilityHint": "In the Pokédex of the game or in its wild areas. Trades are not counted.",
     "available": "{name} — available",
-    "unavailable": "{name} — not obtainable here (trade required)"
+    "unavailable": "{name} — not obtainable here (trade required)",
+    "lead": "Six Pokémon against every type of attack.",
+    "placeholder": "Name or number",
+    "noStabHint": "None of the team’s own types does ×2 to these.",
+    "count": "{n} of {total}",
+    "inGame": "{name}, in {game}",
+    "notInGame": "{name}, not in {game}"
   },
   "catch": {
     "hp": "HP",
@@ -377,17 +461,20 @@
     "saved": "Saved in this browser.",
     "language": "Language",
     "motion": "Motion",
-    "motionHint": "Animations and page transitions. “System” follows your device setting.",
+    "motionHint": "Animations and page transitions of the site.",
     "motionSystem": "System",
     "motionReduce": "Less",
-    "motionFull": "Full"
+    "motionFull": "Full",
+    "motionSystemHint": "The same as on your device.",
+    "motionReduceHint": "Pages change at once, nothing moves.",
+    "motionFullHint": "All motion, whatever your device says."
   },
   "footer": {
-    "text": "KUBADEX — a Pokédex for every main Pokémon game, from Red and Blue to Legends: Z-A. Data from {source}. Pokémon © Nintendo / Creatures Inc. / GAME FREAK — fan project, not affiliated."
+    "text": "KUBADEX is a fan project. Pokémon © Nintendo, Creatures Inc. and GAME FREAK. Data from {source}."
   },
   "errors": {
     "notFound": "Page not found",
-    "notFoundHint": "There is nothing at this address — the link may be broken.",
+    "notFoundHint": "There is nothing at this address. The link may be broken.",
     "toPokedex": "Open the Pokédex",
     "loadFailed": "Couldn't load",
     "loadFailedHint": "Check your connection and try again."
@@ -401,7 +488,8 @@
     "count": "{n} result | {n} results",
     "empty": "Nothing found for “{q}”",
     "failed": "Search could not be loaded",
-    "notHere": "not in this game",
-    "game": "Game"
+    "notHere": "Not in this game",
+    "game": "Game",
+    "open": "Open"
   }
 }

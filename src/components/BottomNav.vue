@@ -21,7 +21,7 @@ const inMore = computed(() => more.value.includes(section.value))
 const route = useRoute()
 watch(() => route.path, () => (moreOpen.value = false))
 
-const tab = 'relative flex h-14 w-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-(--dur-1)'
+const tab = 'relative flex h-(--tabbar) w-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-(--dur-1)'
 const tone = (on) => (on ? 'text-ink' : 'text-muted hover:text-ink')
 </script>
 

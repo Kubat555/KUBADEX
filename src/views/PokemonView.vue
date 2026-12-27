@@ -243,7 +243,7 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
   <NotFoundView v-if="found === null" />
 
   <!-- the species exists, but not in this game -->
-  <div v-else-if="found?.notInGame" class="mx-auto max-w-2xl py-6">
+  <div v-else-if="found?.notInGame" class="wrap max-w-2xl py-6">
     <EmptyState :title="t('pokemon.notInGame', { name: fullNameOf(found.notInGame), game: cartridge(game).name })">
       <template #actions>
         <RouterLink :to="pokemonPath('national', found.notInGame)" :class="BUTTON">{{ t('pokemon.openNational') }}</RouterLink>
@@ -251,7 +251,7 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
     </EmptyState>
   </div>
 
-  <div v-else class="space-y-5">
+  <div v-else class="wrap space-y-5 py-6">
     <!-- prev / next -->
     <nav v-if="page || failed" :aria-label="t('pokemon.siblings')" class="flex min-h-8 items-center justify-between">
       <RouterLink
@@ -383,7 +383,7 @@ const BUTTON = 'inline-flex h-10 items-center rounded-lg border border-line-stro
           <div class="mt-4 space-y-2.5">
             <StatBar v-for="s in stats" :key="s.name" :label="t(`stats.${s.name}`)" :value="s.value" />
             <div class="flex items-center gap-3 border-t border-line pt-2.5">
-              <span class="w-20 shrink-0 text-right text-xs font-semibold text-ink">{{ t('pokemon.total') }}</span>
+              <span class="w-20 shrink-0 text-right text-xs font-semibold text-ink">{{ t('pokemon.total', { n: '' }) }}</span>
               <span class="num text-sm text-dexglow">{{ page.row.bst }}</span>
             </div>
           </div>

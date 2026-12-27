@@ -40,7 +40,7 @@ const shortcut = isApple ? '⌘K' : 'Ctrl K'
 
 <template>
   <header class="relative z-40 bg-bg/85 backdrop-blur-md sm:sticky sm:top-0">
-    <div class="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 lg:gap-3">
+    <div class="mx-auto flex h-(--header) max-w-7xl items-center gap-2 px-4 lg:gap-3">
       <RouterLink :to="to.home" aria-label="KUBADEX" class="group flex shrink-0 items-center gap-2.5 rounded-lg">
         <img
           :src="logoUrl"

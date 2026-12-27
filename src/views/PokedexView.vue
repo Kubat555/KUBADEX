@@ -20,6 +20,7 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import Icon from '../components/ui/Icon.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import Sheet from '../components/ui/Sheet.vue'
+import TypeRow from '../components/ui/TypeRow.vue'
 
 // KeepAlive keeps one grid per game (`meta.perGame` of the route), so the game of an instance never changes.
 const props = defineProps({ game: { type: String, required: true } })
@@ -168,8 +169,6 @@ const subtitle = computed(() => (
 const genName = (gen) => t('shelf.generation', { n: GENERATIONS[gen - 1] })
 const SORT_KEYS = { id: 'pokedex.sortId', name: 'pokedex.sortName', bst: 'stats.total' } // the base stats use `stats.<id>`
 const sortLabel = (sort) => t(SORT_KEYS[sort] ?? `stats.${sort}`)
-// type names as text: the `-ink` variant where the type colour itself is under 4.5:1 on the dark panel
-const typeInk = (type) => `var(--color-type-${type}-ink, var(--color-type-${type}))`
 
 const selects = computed(() => {
   const list = [{ key: 'sort', label: t('pokedex.sort'), options: SORTS.map((value) => ({ value, label: sortLabel(value) })) }]
@@ -194,7 +193,7 @@ const activeFilters = computed(() => {
   const list = type.map((x) => ({ key: `type-${x}`, label: t(`types.${x}`), color: `var(--color-type-${x})`, remove: () => toggleType(x) }))
   if (dex !== defaultDex) list.push(chip('dex', listName(dex), { dex: defaultDex, gen: '' }))
   if (gen) list.push(chip('gen', genName(gen), { gen: '' }))
-  if (withForms.value) list.push(chip('forms', t('pokedex.forms'), { forms: false }))
+  if (withForms.value) list.push(chip('forms', t('pokedex.formsTitle'), { forms: false }))
   if (sort !== 'id') list.push(chip('sort', t('pokedex.sortChip', { name: sortLabel(sort) }), { sort: 'id' }))
   return list
 })
@@ -203,7 +202,7 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="gameName" :data-game="game" class="[&_h1]:text-game-ink">{{ subtitle }}</PageHeader>
 
     <!-- filters: a panel on wider screens; on a phone the search row, a sheet with the rest and the active filters -->
@@ -263,20 +262,10 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
 
             <Chip v-if="hasForms" :pressed="withForms" class="self-start sm:self-auto" @click="set({ forms: !withForms })">{{ t('pokedex.forms') }}</Chip>
 
-            <fieldset class="min-w-0 sm:order-1 sm:basis-full">
-              <legend class="eyebrow mb-2 sm:sr-only">{{ t('pokedex.type') }}</legend>
-              <div class="flex flex-wrap gap-1.5">
-                <!-- pressed: the label turns `ink`, the type colours are under 4.5:1 on their own 24% tint -->
-                <Chip
-                  v-for="type in TYPES"
-                  :key="type"
-                  :pressed="filters.type.includes(type)"
-                  :color="`var(--color-type-${type})`"
-                  :style="filters.type.includes(type) ? null : { color: typeInk(type) }"
-                  @click="toggleType(type)"
-                >{{ t(`types.${type}`) }}</Chip>
-              </div>
-            </fieldset>
+            <div class="min-w-0 sm:order-1 sm:basis-full">
+              <p aria-hidden="true" class="eyebrow mb-2 sm:hidden">{{ t('pokedex.type') }}</p>
+              <TypeRow :types="TYPES" :chosen="filters.type" :label="t('pokedex.type')" @toggle="toggleType" />
+            </div>
           </div>
         </Sheet>
 

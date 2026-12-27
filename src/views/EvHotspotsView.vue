@@ -61,7 +61,7 @@ const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="t('ev.title')" :accent="t('ev.accent')">
       {{ t('ev.subtitle') }}
       <template #actions><GameTabs :game="game" /></template>

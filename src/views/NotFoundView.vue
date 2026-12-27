@@ -9,7 +9,7 @@ const prefs = usePrefsStore()
 </script>
 
 <template>
-  <div class="mx-auto max-w-2xl py-6">
+  <div class="wrap max-w-2xl py-6">
     <EmptyState :title="t('errors.notFound')" :hint="t('errors.notFoundHint')">
       <template #actions>
         <RouterLink

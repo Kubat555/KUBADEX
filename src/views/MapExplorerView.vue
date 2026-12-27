@@ -137,7 +137,7 @@ const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
 </script>
 
 <template>
-  <div>
+  <div class="wrap py-6">
     <PageHeader :title="t('map.title')" :accent="t('map.accent')">
       {{ t('map.subtitle') }}
       <template #actions>
@@ -203,7 +203,7 @@ const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
             <Skeleton v-for="i in 4" :key="i" :h="66" :rounded="8" />
           </div>
 
-          <EmptyState v-else-if="!groups.length" :title="t('map.none')" />
+          <EmptyState v-else-if="!groups.length" :title="t('map.none', { game: GAMES[game].label })" />
 
           <div v-else class="scrollbar-thin space-y-5 sm:max-h-150 sm:overflow-y-auto sm:pr-1">
             <section v-for="g in groups" :key="g.version">
