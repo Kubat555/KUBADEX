@@ -5,7 +5,9 @@ import { useI18n } from 'vue-i18n'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
 import SearchPalette from './components/SearchPalette.vue'
-import { onPageAfterEnter } from './lib/pageTransition'
+import { cartridge } from './lib/cartridges'
+import { onPageAfterEnter, onPageEnter } from './lib/pageTransition'
+import { pageKey } from './router'
 
 // heavy lists stay alive for an instant Back; their state itself lives in the URL
 const CACHED_PAGES = ['PokedexView', 'MovedexView', 'MapExplorerView']
@@ -16,12 +18,15 @@ const router = useRouter()
 const mainEl = ref(null)
 const paletteOpen = ref(false)
 
-// Pages with `meta.titleKey` get "<title> — KUBADEX"; a page without it (the pokemon entry) sets its own title.
+// Pages with `meta.titleKey` get "<title> · <game> — KUBADEX", those without a game "<title> — KUBADEX"; a page without the
+// key (the pokemon entry) sets its own title.
 // Set as soon as the navigation is confirmed, not after the transition: a tab opened in the background runs
 // no transition until it is shown, and its title is exactly what the user sees of it meanwhile.
 function applyTitle(to) {
   const key = to.meta.titleKey
-  if (key) document.title = `${t(key)} — KUBADEX`
+  if (!key) return
+  const game = cartridge(to.params.game)?.name
+  document.title = `${t(key)}${game ? ` · ${game}` : ''} — KUBADEX`
 }
 watch(locale, () => applyTitle(route))
 
@@ -72,10 +77,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   <div class="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:pb-0">
     <AppHeader @search="paletteOpen = true" />
     <main id="main" ref="mainEl" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
-      <RouterView v-slot="{ Component }">
-        <Transition name="page" mode="out-in" @after-enter="onAfterEnter">
+      <RouterView v-slot="{ Component, route: shown }">
+        <Transition name="page" mode="out-in" @enter="onPageEnter" @after-enter="onAfterEnter">
           <KeepAlive :include="CACHED_PAGES" :max="3">
-            <component :is="Component" />
+            <component :is="Component" :key="pageKey(shown)" />
           </KeepAlive>
         </Transition>
       </RouterView>

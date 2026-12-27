@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTeamStore } from '../stores/team'
 import { loadPokemon, spriteUrl } from '../lib/api'
+import { speciesPath } from '../lib/paths'
 import { TYPES, defenseProfile, effectiveness } from '../lib/typeChart'
 import { GAMES, GAME_ORDER } from '../data/games'
 import { dexNo, fmtMult } from '../lib/utils'
@@ -13,6 +14,8 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import SpriteImg from '../components/ui/SpriteImg.vue'
 import Icon from '../components/ui/Icon.vue'
+
+defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 const team = useTeamStore()
@@ -106,7 +109,7 @@ const availability = computed(() =>
           >
             <Icon name="close" />
           </button>
-          <RouterLink :to="`/pokemon/${id}`" class="flex flex-col items-center">
+          <RouterLink :to="speciesPath(game, details[id].name)" class="flex flex-col items-center">
             <SpriteImg :src="spriteUrl(id, 'gen3')" alt="" />
             <span class="num mt-1 text-xs text-dim">{{ dexNo(id) }}</span>
             <span class="text-sm font-semibold text-ink">{{ details[id].label }}</span>
@@ -211,7 +214,7 @@ const availability = computed(() =>
         <p class="mt-1 text-sm text-dim">{{ t('team.availabilityHint') }}</p>
         <div class="mt-3 space-y-2">
           <div v-for="a in availability" :key="a.version" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span class="w-24 shrink-0 font-display text-base tracking-[1px]" :style="{ color: GAMES[a.version].color }">{{ GAMES[a.version].label }}</span>
+            <span :data-game="a.version" class="w-24 shrink-0 font-display text-base tracking-[1px] text-game-ink">{{ GAMES[a.version].label }}</span>
             <ul class="flex flex-wrap gap-2">
               <li
                 v-for="x in a.members" :key="x.m.id"

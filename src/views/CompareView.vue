@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { loadPokemon, loadAbilities, loadIndex, spriteUrl } from '../lib/api'
+import { speciesPath } from '../lib/paths'
 import { TYPES, defenseProfile } from '../lib/typeChart'
 import { dexNo, statTotal, STAT_ORDER, fmtMult, maxDexId } from '../lib/utils'
 import { writeJSON } from '../lib/storage'
@@ -12,6 +13,8 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import Icon from '../components/ui/Icon.vue'
+
+defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 const route = useRoute()
@@ -119,7 +122,7 @@ const statMax = (s) => Math.max(...mons.value.map((m) => m.stats[s]))
           >
             <Icon name="close" />
           </button>
-          <RouterLink :to="`/pokemon/${m.id}`" class="block">
+          <RouterLink :to="speciesPath(game, m.name)" class="block">
             <img :src="spriteUrl(m.id, 'art')" alt="" class="mx-auto size-28 object-contain drop-shadow-lg" />
             <p class="num mt-1 text-sm" :style="{ color: COLORS[i] }">{{ dexNo(m.id) }}</p>
             <p class="font-display text-2xl text-ink">{{ m.label }}</p>

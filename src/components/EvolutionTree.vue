@@ -1,12 +1,14 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 import { spriteUrl } from '../lib/api'
+import { speciesPath } from '../lib/paths'
 import { dexNo } from '../lib/utils'
 import SpriteImg from './ui/SpriteImg.vue'
 
 defineProps({
   node: { type: Object, required: true },
   currentId: Number,
+  game: { type: String, required: true }, // the links stay in this game
 })
 
 const { t } = useI18n()
@@ -16,7 +18,7 @@ const { t } = useI18n()
   <div class="flex flex-wrap items-center gap-1">
     <RouterLink
       v-if="node.id"
-      :to="`/pokemon/${node.id}`"
+      :to="speciesPath(game, node.name)"
       :aria-current="node.id === currentId ? 'page' : null"
       class="flex w-28 flex-col items-center gap-1 rounded-xl border p-2.5 transition-[translate,border-color] duration-(--dur-1) hover:-translate-y-0.5"
       :class="node.id === currentId ? 'border-dex bg-dex/10 shadow-[0_0_14px_rgba(227,53,13,0.25)]' : 'border-line bg-panel hover:border-line2'"
@@ -40,7 +42,7 @@ const { t } = useI18n()
             <path d="M0 5h32m0 0-6-4m6 4-6 4" stroke="currentColor" stroke-width="1.5" fill="none" />
           </svg>
         </div>
-        <EvolutionTree :node="evo" :current-id="currentId" />
+        <EvolutionTree :node="evo" :current-id="currentId" :game="game" />
       </div>
     </div>
   </div>

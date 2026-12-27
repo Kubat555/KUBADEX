@@ -1,16 +1,17 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onActivated, onDeactivated, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { loadByLocation, spriteUrl } from '../lib/api'
+import { loadByLocation, loadIndex, spriteUrl } from '../lib/api'
+import { gameOfRegion, speciesPath } from '../lib/paths'
 import { GAMES, GAME_ORDER, METHOD_ICON_NAMES } from '../data/games'
-import { cap, dexNo } from '../lib/utils'
+import { dexNo } from '../lib/utils'
 import { useQueryState } from '../composables/useQueryState'
-import { usePrefsStore } from '../stores/prefs'
 import kantoMap from '../data/maps/kanto.json'
 import hoennMap from '../data/maps/hoenn.json'
+import GameTabs from '../components/GameTabs.vue'
 import RegionMap from '../components/RegionMap.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
-import Segmented from '../components/ui/Segmented.vue'
 import Chip from '../components/ui/Chip.vue'
 import Sheet from '../components/ui/Sheet.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
@@ -18,9 +19,12 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import SpriteImg from '../components/ui/SpriteImg.vue'
 import Icon from '../components/ui/Icon.vue'
 
+const props = defineProps({ game: { type: String, required: true } })
+
 const { t, te } = useI18n()
 
 const byLoc = ref(null)
+const nameById = ref(null) // the encounters know only numbers, a link needs the name
 const loading = ref(false)
 const failed = ref(false) // the encounters could not be loaded: the place panel shows an error with a retry, not an endless skeleton
 
@@ -28,7 +32,9 @@ const failed = ref(false) // the encounters could not be loaded: the place panel
 async function load() {
   loading.value = true
   try {
-    byLoc.value = await loadByLocation()
+    const [locs, idx] = await Promise.all([loadByLocation(), loadIndex()])
+    nameById.value = Object.fromEntries(idx.map((p) => [p.id, p.name]))
+    byLoc.value = locs
     failed.value = false
   } catch {
     failed.value = true
@@ -38,31 +44,35 @@ async function load() {
 }
 onMounted(load)
 
-const REGIONS = ['hoenn', 'kanto']
-const REGION_OPTIONS = REGIONS.map((r) => ({ value: r, label: cap(r) })) // place names stay English in this stage
 const maps = { kanto: kantoMap, hoenn: hoennMap }
-const prefs = usePrefsStore()
+const region = computed(() => GAMES[props.game].region) // the map is that of the game
 
-// The region and the selected place live in the URL query (shareable, restored by Back).
-// No region in the URL means the region of the global game (FireRed -> Kanto). The default is read at every parse,
-// so this page, kept alive by KeepAlive, follows a game picked on another page.
+// The selected place lives in the URL query (shareable, restored by Back).
 const MAP_SCHEMA = {
-  region: { kind: 'enum', values: REGIONS, get default() { return GAMES[prefs.version].region } },
   place: { kind: 'text', max: 60 }, // slug of the selected place
 }
 const { state: filters, set } = useQueryState(MAP_SCHEMA, { routeName: 'map' })
 
-// Every place belongs to one region, so a place in the URL opens its own region whatever the global game
-// (a link from a player of another game, Back after a game was picked on a Pokémon page).
-const regionOf = (slug) =>
-  REGIONS.find((r) => maps[r].places.some((pl) => pl.slug === slug) || Object.hasOwn(byLoc.value?.[r] ?? {}, slug))
-const region = computed(() => (filters.value.place && regionOf(filters.value.place)) || filters.value.region)
+// A place belongs to one region, so a link to a place of the other one (from the time when the address had no game) goes on
+// to a game that shows it. Only while the page is on screen: a page coming back from KeepAlive gets the new query at once,
+// but its new `game` only when the transition shows it.
+const router = useRouter()
+const onScreen = ref(false)
+onActivated(() => (onScreen.value = true))
+onDeactivated(() => (onScreen.value = false))
 
-const regionGames = computed(() => GAME_ORDER.filter((g) => GAMES[g].region === region.value))
+const isIn = (r, slug) => maps[r].places.some((pl) => pl.slug === slug) || Object.hasOwn(byLoc.value?.[r] ?? {}, slug)
+const otherRegion = computed(() => {
+  const slug = filters.value.place
+  if (!onScreen.value || !slug || isIn(region.value, slug)) return null
+  return Object.keys(maps).find((r) => isIn(r, slug)) ?? null
+})
+watch(otherRegion, (r) => {
+  if (r) router.replace({ path: `/${gameOfRegion(r)}/map`, query: { place: filters.value.place } })
+}, { flush: 'post' })
 
-function pickRegion(r) {
-  set({ region: r, place: '' })
-}
+/** the versions of the region, the game itself first */
+const regionGames = computed(() => [props.game, ...GAME_ORDER.filter((g) => g !== props.game && GAMES[g].region === region.value)])
 
 // a click, not typing: the place goes to the URL at once, so Back from one of its Pokémon finds it selected
 const pickPlace = (slug) => set({ place: slug }, { immediate: true })
@@ -131,7 +141,7 @@ const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
     <PageHeader :title="t('map.title')" :accent="t('map.accent')">
       {{ t('map.subtitle') }}
       <template #actions>
-        <Segmented :model-value="region" :options="REGION_OPTIONS" :label="t('map.region')" @update:model-value="pickRegion" />
+        <GameTabs :game="game" />
       </template>
     </PageHeader>
 
@@ -198,15 +208,15 @@ const levels = (m) => (m.max !== m.min ? `${m.min}–${m.max}` : String(m.min))
           <div v-else class="scrollbar-thin space-y-5 sm:max-h-150 sm:overflow-y-auto sm:pr-1">
             <section v-for="g in groups" :key="g.version">
               <h3
-                class="sticky top-0 z-10 flex items-baseline gap-2 bg-surface-1 py-1 font-display text-base uppercase tracking-[1px]"
-                :style="{ color: GAMES[g.version].color }"
+                :data-game="g.version"
+                class="sticky top-0 z-10 flex items-baseline gap-2 bg-surface-1 py-1 font-display text-base uppercase tracking-[1px] text-game-ink"
               >
                 {{ GAMES[g.version].label }} <span class="num text-xs text-dim">{{ g.mons.length }}</span>
               </h3>
               <ul class="mt-1.5 space-y-1.5">
                 <li v-for="mon in g.mons" :key="mon.id">
                   <RouterLink
-                    :to="`/pokemon/${mon.id}`"
+                    :to="speciesPath(game, nameById[mon.id])"
                     class="flex items-center gap-2 rounded-lg border border-line bg-bg/40 py-0.5 pl-1 pr-2.5 transition-colors hover:border-line2 hover:bg-surface-2"
                   >
                     <SpriteImg :src="spriteUrl(mon.id, 'gen3')" alt="" />

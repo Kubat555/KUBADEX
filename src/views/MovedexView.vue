@@ -1,9 +1,8 @@
 <script setup>
 import { ref, computed, watch, onMounted, onActivated } from 'vue'
-import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { usePrefsStore } from '../stores/prefs'
 import { loadMoves, loadLearners, loadIndex, spriteUrl } from '../lib/api'
+import { speciesPath } from '../lib/paths'
 import { TYPES } from '../lib/typeChart'
 import { GAMES } from '../data/games'
 import { useQueryState } from '../composables/useQueryState'
@@ -17,9 +16,10 @@ import Skeleton from '../components/ui/Skeleton.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import SpriteImg from '../components/ui/SpriteImg.vue'
 
+const props = defineProps({ game: { type: String, required: true } })
+
 const { t } = useI18n()
-const { version } = storeToRefs(usePrefsStore())
-const vg = computed(() => GAMES[version.value].vg)
+const vg = computed(() => GAMES[props.game].vg)
 
 const movedex = ref(null)
 const learners = ref(null)
@@ -127,7 +127,7 @@ watch(selected, () => {
   <div>
     <PageHeader :title="t('moves.title')">
       {{ t('moves.subtitle') }}
-      <template #actions><GameTabs v-model="version" /></template>
+      <template #actions><GameTabs :game="game" /></template>
     </PageHeader>
 
     <section class="animate-fadeup mb-5 space-y-3 rounded-2xl border border-line bg-surface-1 p-4" style="animation-delay: 60ms">
@@ -262,7 +262,7 @@ watch(selected, () => {
         <div v-if="!panel" class="grid min-h-48 place-items-center text-center">
           <div>
             <p class="font-display text-base uppercase tracking-[1px] text-muted">{{ t('moves.selectTitle') }}</p>
-            <p class="mt-2 text-sm text-dim text-pretty">{{ t('moves.selectHint', { game: GAMES[version].label }) }}</p>
+            <p class="mt-2 text-sm text-dim text-pretty">{{ t('moves.selectHint', { game: GAMES[game].label }) }}</p>
           </div>
         </div>
         <template v-else>
@@ -294,7 +294,7 @@ watch(selected, () => {
               <div class="mt-1 grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5">
                 <RouterLink
                   v-for="p in g.mons" :key="p.id + '-' + g.id"
-                  :to="`/pokemon/${p.id}`"
+                  :to="speciesPath(game, p.name)"
                   class="flex items-center gap-1 rounded-lg border border-line bg-bg/40 pr-2 transition-colors hover:border-line2 hover:bg-surface-2"
                 >
                   <SpriteImg :src="spriteUrl(p.id, 'icons')" alt="" :w="68" :h="56" centred />
@@ -306,7 +306,7 @@ watch(selected, () => {
               </div>
             </section>
             <p v-if="!panel.groups.length" class="rounded-lg border border-dashed border-line p-4 text-center text-sm text-dim">
-              {{ t('moves.nobody', { game: GAMES[version].label }) }}
+              {{ t('moves.nobody', { game: GAMES[game].label }) }}
             </p>
           </div>
         </template>

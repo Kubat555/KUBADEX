@@ -1,9 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { usePrefsStore } from '../stores/prefs'
 import { loadIndex, spriteUrl } from '../lib/api'
+import { speciesPath } from '../lib/paths'
 import { defenseProfile } from '../lib/typeChart'
 import { GAMES } from '../data/games'
 import bosses from '../data/bosses.json'
@@ -12,15 +11,22 @@ import GameTabs from '../components/GameTabs.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import SpriteImg from '../components/ui/SpriteImg.vue'
 
+const props = defineProps({ game: { type: String, required: true } })
+
 const { t } = useI18n()
-const { version } = storeToRefs(usePrefsStore())
-const vg = computed(() => GAMES[version.value].vg)
+const vg = computed(() => GAMES[props.game].vg)
 
 const indexById = ref({})
 onMounted(async () => {
   const idx = await loadIndex()
   indexById.value = Object.fromEntries(idx.map((p) => [p.id, p]))
 })
+
+// The rosters know only numbers. Until the names are loaded a link is the old address by number, which finds the name itself.
+function entryPath(id) {
+  const mon = indexById.value[id]
+  return mon ? speciesPath(props.game, mon.name) : `/pokemon/${id}?game=${props.game}`
+}
 
 /** types that hit the most of this boss's team super-effectively */
 function bringTypes(team) {
@@ -52,8 +58,8 @@ const league = computed(() => list.value.filter((b) => !b.title.startsWith('Gym'
 <template>
   <div>
     <PageHeader :title="t('bosses.title')" :accent="t('bosses.accent')">
-      {{ t('bosses.subtitle', { game: GAMES[version].label }) }}
-      <template #actions><GameTabs v-model="version" /></template>
+      {{ t('bosses.subtitle', { game: GAMES[game].label }) }}
+      <template #actions><GameTabs :game="game" /></template>
     </PageHeader>
 
     <template v-for="(group, gi) in [gyms, league]" :key="gi">
@@ -91,7 +97,7 @@ const league = computed(() => list.value.filter((b) => !b.title.startsWith('Gym'
           <div class="mt-3 flex flex-wrap gap-1.5">
             <RouterLink
               v-for="(m, mi) in b.team" :key="mi"
-              :to="`/pokemon/${m.id}`"
+              :to="entryPath(m.id)"
               class="flex items-center gap-1 rounded-lg border border-line bg-bg/40 pr-2.5 transition-colors hover:border-line2 hover:bg-surface-2"
             >
               <SpriteImg :src="spriteUrl(m.id, 'gen3')" alt="" />

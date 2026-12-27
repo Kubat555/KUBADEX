@@ -1,12 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { usePrefsStore } from '../stores/prefs'
 import { loadIndex, loadByLocation, spriteUrl } from '../lib/api'
 import { GAMES, METHOD_ICON_NAMES } from '../data/games'
 import { STAT_ORDER } from '../lib/utils'
 import { rankHotspots } from '../lib/evHotspots'
+import { speciesPath } from '../lib/paths'
 import { useQueryState } from '../composables/useQueryState'
 import GameTabs from '../components/GameTabs.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
@@ -16,8 +15,9 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import SpriteImg from '../components/ui/SpriteImg.vue'
 import Icon from '../components/ui/Icon.vue'
 
+const props = defineProps({ game: { type: String, required: true } })
+
 const { t, te } = useI18n()
-const { version } = storeToRefs(usePrefsStore())
 
 // the chosen stat lives in the URL query (shareable, restored by Back); Speed, the default, is left out of it
 const EV_SCHEMA = { stat: { kind: 'enum', values: STAT_ORDER, default: 'spe' } }
@@ -46,11 +46,11 @@ async function load() {
 }
 onMounted(load)
 
-const region = computed(() => GAMES[version.value].region)
+const region = computed(() => GAMES[props.game].region)
 
 const hotspots = computed(() =>
   byLoc.value && indexById.value
-    ? rankHotspots({ byLoc: byLoc.value, indexById: indexById.value, region: region.value, version: version.value, stat: stat.value })
+    ? rankHotspots({ byLoc: byLoc.value, indexById: indexById.value, region: region.value, version: props.game, stat: stat.value })
     : [],
 )
 
@@ -64,7 +64,7 @@ const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`
   <div>
     <PageHeader :title="t('ev.title')" :accent="t('ev.accent')">
       {{ t('ev.subtitle') }}
-      <template #actions><GameTabs v-model="version" /></template>
+      <template #actions><GameTabs :game="game" /></template>
     </PageHeader>
 
     <!-- phone: the six stats scroll sideways (the padding keeps the focus outline inside the scroll box) -->
@@ -118,7 +118,7 @@ const methodLabel = (method) => (te(`methods.${method}`) ? t(`methods.${method}`
           <div class="mt-2.5 flex flex-wrap gap-1.5 sm:pl-11">
             <RouterLink
               v-for="m in h.mons" :key="m.id"
-              :to="`/pokemon/${m.id}`"
+              :to="speciesPath(game, indexById[m.id].name)"
               class="flex items-center gap-1 rounded-lg border border-line bg-bg/40 pr-2.5 transition-colors hover:border-line2 hover:bg-surface-2"
             >
               <SpriteImg :src="spriteUrl(m.id, 'gen3')" alt="" />

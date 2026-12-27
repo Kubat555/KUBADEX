@@ -6,7 +6,7 @@ import Icon from './ui/Icon.vue'
 const props = defineProps({
   map: { type: Object, required: true },
   /**
-   * Highlighted places: { [slug]: { color: '#hex', lines } }. Each tooltip line is a string or
+   * Highlighted places: { [slug]: { color, lines } }, `color` is any CSS colour, e.g. var(--game). Each tooltip line is a string or
    * { icon, text } with an Icon name (see METHOD_ICON_NAMES), e.g. { icon: 'grass', text: 'Grass / Cave · Lv 2–5 · 45%' }.
    */
   highlights: { type: Object, default: () => ({}) },

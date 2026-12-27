@@ -3,14 +3,14 @@ import { ref, computed, watch, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { loadIndex, spriteUrl, cryUrl } from '../lib/api'
+import { hasTools } from '../lib/cartridges'
+import { speciesPath } from '../lib/paths'
 import { TYPES } from '../lib/typeChart'
-import { GAMES, GAME_ORDER } from '../data/games'
 import { statTotal } from '../lib/utils'
 import { serializeQuery } from '../lib/queryState'
 import { readJSON, writeJSON } from '../lib/storage'
 import { normalize, isGuessCorrect, searchPokemon } from '../lib/search'
 import { useQueryState } from '../composables/useQueryState'
-import { usePrefsStore } from '../stores/prefs'
 import PokemonCard from '../components/PokemonCard.vue'
 import PokeballSpinner from '../components/PokeballSpinner.vue'
 import TypeBadge from '../components/TypeBadge.vue'
@@ -21,6 +21,11 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import Segmented from '../components/ui/Segmented.vue'
 import Sheet from '../components/ui/Sheet.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
+import NotFoundView from './NotFoundView.vue'
+
+// KeepAlive keeps one grid per game (`meta.perGame` of the route), so the game of an instance never changes.
+// The grid reads the v1 data, which have only the five Gen 3 games: any other game shows the 404.
+const props = defineProps({ game: { type: String, required: true } })
 
 const { t } = useI18n()
 
@@ -44,16 +49,16 @@ async function load() {
 }
 onMounted(load)
 
-// a random entry of the loaded index other than `except` (ids come from the data, not from a fixed dex size)
-function randomId(except) {
+// a random entry of the loaded index other than the one with the number `except`
+function randomEntry(except) {
   const pool = index.value.filter((p) => p.id !== except)
-  return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }
 
 const router = useRouter()
 function goRandom() {
-  const id = randomId()
-  if (id) router.push(`/pokemon/${id}`)
+  const p = randomEntry()
+  if (p) router.push(speciesPath(props.game, p.name))
 }
 
 // ---- Who's that Pokémon? — the daily pick first, then endless bonus rounds ----
@@ -169,9 +174,9 @@ function giveUp() {
 }
 
 function playAgain() {
-  const id = randomId(puzzle.value.id)
-  if (!id) return
-  saveBonus({ id, round: (bonus.value?.round ?? 0) + 1, misses: 0, solved: false, gaveUp: false })
+  const next = randomEntry(puzzle.value.id)
+  if (!next) return
+  saveBonus({ id: next.id, round: (bonus.value?.round ?? 0) + 1, misses: 0, solved: false, gaveUp: false })
   clearGuess()
 }
 
@@ -192,12 +197,14 @@ const DEXES = ['national', 'kanto', 'hoenn']
 const POKEDEX_SCHEMA = {
   q: { kind: 'text', max: 40 },
   type: { kind: 'list', values: TYPES, max: 2, default: [] },
-  game: { kind: 'enum', values: GAME_ORDER, default: null },
   dex: { kind: 'enum', values: DEXES, default: 'national' },
   sort: { kind: 'enum', values: SORTS, default: 'id' },
 }
-const { state: filters, set, reset } = useQueryState(POKEDEX_SCHEMA, { routeName: 'pokedex', sessionKey: 'last-query:pokedex' })
-const prefs = usePrefsStore()
+const { state: filters, set, reset } = useQueryState(POKEDEX_SCHEMA, {
+  routeName: 'pokedex',
+  game: props.game,
+  sessionKey: `last-query:pokedex:${props.game}`,
+})
 
 const SORT_KEYS = { id: 'pokedex.sortId', name: 'pokedex.sortName', bst: 'stats.total' } // the base stats use `stats.<id>`
 const sortLabel = (s) => t(SORT_KEYS[s] ?? `stats.${s}`)
@@ -216,19 +223,11 @@ function toggleType(type) {
   set({ type: types.includes(type) ? types.filter((x) => x !== type) : [...types, type].slice(-2) })
 }
 
-// picking a game here also makes it the global game of every other page
-function toggleGame(v) {
-  const game = filters.value.game === v ? null : v
-  set({ game })
-  if (game) prefs.version = game
-}
-
 // A typed query ranks the matches (best first, typos allowed) and the chosen sort waits until the field is empty;
-// the dex, game and type filters narrow either list.
+// the dex and type filters narrow either list.
 const filtered = computed(() => {
-  const { q, type, game, dex, sort } = filters.value
-  const keep = (p) =>
-    (dex === 'national' || p.dex[dex]) && (!game || p.games.includes(game)) && type.every((x) => p.types.includes(x))
+  const { q, type, dex, sort } = filters.value
+  const keep = (p) => (dex === 'national' || p.dex[dex]) && type.every((x) => p.types.includes(x))
   if (normalize(q)) return searchPokemon(index.value, q, { limit: Infinity }).filter(keep)
 
   const list = index.value.filter(keep)
@@ -244,10 +243,9 @@ const hasFilters = computed(() => Object.keys(serializeQuery(filters.value, POKE
 // Everything set in the filter sheet (the search field stays in view), as removable chips under the search row
 // on a phone; their number is on the button that opens the sheet.
 const activeFilters = computed(() => {
-  const { type, game, dex, sort } = filters.value
+  const { type, dex, sort } = filters.value
   const accent = 'var(--color-dexglow)'
   const list = type.map((x) => ({ key: `type-${x}`, label: t(`types.${x}`), color: `var(--color-type-${x})`, remove: () => toggleType(x) }))
-  if (game) list.push({ key: 'game', label: GAMES[game].label, color: GAMES[game].color, remove: () => toggleGame(game) })
   if (dex !== POKEDEX_SCHEMA.dex.default) {
     list.push({ key: 'dex', label: t(`pokedex.dexes.${dex}`), color: accent, remove: () => set({ dex: POKEDEX_SCHEMA.dex.default }) })
   }
@@ -262,7 +260,9 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
 </script>
 
 <template>
-  <div>
+  <NotFoundView v-if="!hasTools(game)" />
+
+  <div v-else>
     <!-- hero: one-line title and the Who's that Pokémon? screen: a compact full-width card under the title on a phone,
          under the intro at 640–767px, to the right of it (the intro narrows) from 768px -->
     <PageHeader
@@ -272,7 +272,7 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
     >
       <i18n-t keypath="pokedex.intro" tag="span" scope="global" class="hidden max-w-md text-pretty sm:block">
         <template #where>
-          <RouterLink to="/map" class="text-lens underline decoration-line2 hover:text-ink">{{ t('pokedex.introWhere') }}</RouterLink>
+          <RouterLink :to="`/${game}/map`" class="text-lens underline decoration-line2 hover:text-ink">{{ t('pokedex.introWhere') }}</RouterLink>
         </template>
       </i18n-t>
 
@@ -290,7 +290,7 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
           </p>
           <component
             :is="featured && revealed ? 'router-link' : 'div'"
-            :to="featured && revealed ? `/pokemon/${featured.id}` : undefined"
+            :to="featured && revealed ? speciesPath(game, featured.name) : undefined"
             :tabindex="featured && revealed ? -1 : undefined"
             class="group grid size-20 shrink-0 place-items-center sm:size-28"
           >
@@ -349,7 +349,7 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
             <!-- revealed -->
             <template v-else>
               <RouterLink
-                :to="`/pokemon/${featured.id}`"
+                :to="speciesPath(game, featured.name)"
                 class="block truncate font-display text-2xl leading-7 text-ink transition-colors duration-(--dur-1) hover:text-dexglow"
               >{{ featured.label }}<span v-if="solved">!</span></RouterLink>
               <div class="mt-1 hidden min-w-0 items-center gap-1.5 sm:flex">
@@ -447,19 +447,6 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
             </label>
 
             <fieldset class="min-w-0 sm:order-1 sm:basis-full">
-              <legend class="eyebrow mb-2 sm:sr-only">{{ t('pokedex.game') }}</legend>
-              <div class="flex flex-wrap gap-1.5">
-                <Chip
-                  v-for="v in GAME_ORDER"
-                  :key="v"
-                  :pressed="filters.game === v"
-                  :color="GAMES[v].color"
-                  @click="toggleGame(v)"
-                >{{ GAMES[v].label }}</Chip>
-              </div>
-            </fieldset>
-
-            <fieldset class="min-w-0 sm:order-2 sm:basis-full">
               <legend class="eyebrow mb-2 sm:sr-only">{{ t('pokedex.type') }}</legend>
               <div class="flex flex-wrap gap-1.5">
                 <!-- pressed: the label turns `ink`, the type colours are under 4.5:1 on their own 24% tint -->
@@ -522,7 +509,7 @@ const sheetOpen = ref(false) // the filter sheet on a phone; wider screens show 
       </template>
     </EmptyState>
     <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-      <PokemonCard v-for="p in filtered" :key="p.id" :pokemon="p" :game="filters.game" />
+      <PokemonCard v-for="p in filtered" :key="p.id" :pokemon="p" :game="game" />
     </div>
   </div>
 </template>

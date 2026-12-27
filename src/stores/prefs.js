@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import { GAMES } from '../data/games'
+import { isGame } from '../lib/cartridges'
 import { readJSON, writeJSON } from '../lib/storage'
 
 const LOCALES = ['ru', 'en']
@@ -26,9 +26,24 @@ export const usePrefsStore = defineStore('prefs', () => {
   const saved = readJSON('prefs', {})
   const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
 
-  const version = ref(Object.hasOwn(GAMES, s.version) ? s.version : 'emerald')
+  // `version` (saved) is the player's game: the last real one, or National if it was picked by hand; null until the first one.
+  // `current` (not saved) is the game of the address, or `version` on a page without a game. A look at a Pokémon in National
+  // changes only `current`.
+  const version = ref(isGame(s.version) ? s.version : null)
+  const current = ref(version.value ?? 'national')
   const locale = ref(LOCALES.includes(s.locale) ? s.locale : detectLocale(browserLanguages()))
   const motion = ref(MOTIONS.includes(s.motion) ? s.motion : 'system')
+
+  /** The router calls it with the game of the address, undefined on a page without one. */
+  function enter(game) {
+    if (game && game !== 'national') version.value = game
+    current.value = game ?? version.value ?? 'national'
+  }
+
+  /** A cartridge picked by hand, National too. The link that was clicked opens it. */
+  function choose(game) {
+    version.value = game
+  }
 
   watch([version, locale, motion], () => {
     writeJSON('prefs', { version: version.value, locale: locale.value, motion: motion.value })
@@ -42,5 +57,10 @@ export const usePrefsStore = defineStore('prefs', () => {
     else root.dataset.motion = motion.value
   }, { immediate: true })
 
-  return { version, locale, motion }
+  // <html data-game>: the colours of the game, see styles/games.css
+  watch(current, (game) => {
+    document.documentElement.dataset.game = game
+  }, { immediate: true })
+
+  return { version, current, locale, motion, enter, choose }
 })

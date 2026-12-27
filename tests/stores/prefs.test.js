@@ -24,10 +24,10 @@ describe('detectLocale', () => {
 })
 
 describe('usePrefsStore', () => {
-  it('defaults to Emerald, motion system and the browser language', () => {
+  it('defaults to no game, motion system and the browser language', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ky-KG'])
     const p = usePrefsStore()
-    expect(p.version).toBe('emerald')
+    expect(p.version).toBe(null)
     expect(p.motion).toBe('system')
     expect(p.locale).toBe('ru')
   })
@@ -41,12 +41,12 @@ describe('usePrefsStore', () => {
 
   it('ignores an unknown saved game', () => {
     writeJSON('prefs', { version: 'zelda' }); setActivePinia(createPinia())
-    expect(usePrefsStore().version).toBe('emerald')
+    expect(usePrefsStore().version).toBe(null)
   })
 
   it('does not treat Object.prototype keys as games', () => {
     writeJSON('prefs', { version: 'constructor' }); setActivePinia(createPinia())
-    expect(usePrefsStore().version).toBe('emerald')
+    expect(usePrefsStore().version).toBe(null)
   })
 
   it('ignores an unknown saved locale or motion', () => {
@@ -59,9 +59,9 @@ describe('usePrefsStore', () => {
 
   it('falls back to defaults when the saved value is not an object', () => {
     writeJSON('prefs', 'garbage'); setActivePinia(createPinia())
-    expect(usePrefsStore().version).toBe('emerald')
+    expect(usePrefsStore().version).toBe(null)
     writeJSON('prefs', null); setActivePinia(createPinia())
-    expect(usePrefsStore().version).toBe('emerald')
+    expect(usePrefsStore().version).toBe(null)
   })
 
   it('persists every pref as one object under kubadex:v2:prefs', async () => {
@@ -96,7 +96,7 @@ describe('usePrefsStore', () => {
     breakLocalStorage('getItem', 'setItem', 'removeItem')
     expect(() => window.localStorage.getItem('x')).toThrow()
     const p = usePrefsStore()
-    expect(p.version).toBe('emerald')
+    expect(p.version).toBe(null)
     expect(() => { p.version = 'ruby'; p.locale = 'ru'; p.motion = 'full' }).not.toThrow()
     await nextTick()
     expect(p.version).toBe('ruby')
@@ -106,7 +106,7 @@ describe('usePrefsStore', () => {
     blockStorageAccess()
     expect(() => window.localStorage).toThrow()
     const p = usePrefsStore()
-    expect(p.version).toBe('emerald')
+    expect(p.version).toBe(null)
     expect(() => { p.locale = 'ru' }).not.toThrow()
     await nextTick()
     expect(document.documentElement.lang).toBe('ru')

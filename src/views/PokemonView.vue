@@ -1,15 +1,15 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { usePrefsStore } from '../stores/prefs'
 import { loadPokemon, loadMoves, loadAbilities, loadIndex, spriteUrl, cryUrl } from '../lib/api'
+import { cartridge, hasTools } from '../lib/cartridges'
+import { speciesPath } from '../lib/paths'
 import { matchupBuckets } from '../lib/typeChart'
 import { obtainHints, ancestorIds } from '../lib/obtain'
 import { GAMES, GAME_ORDER, METHOD_ICON_NAMES } from '../data/games'
 import { SPECIAL_ENCOUNTERS } from '../data/specialEncounters'
-import { dexNo, statTotal, STAT_ORDER, maxDexId } from '../lib/utils'
+import { dexNo, statTotal, STAT_ORDER } from '../lib/utils'
 import kantoMap from '../data/maps/kanto.json'
 import hoennMap from '../data/maps/hoenn.json'
 import TypeBadge from '../components/TypeBadge.vue'
@@ -26,23 +26,19 @@ import Segmented from '../components/ui/Segmented.vue'
 import SpriteImg from '../components/ui/SpriteImg.vue'
 import NotFoundView from './NotFoundView.vue'
 
+const props = defineProps({
+  game: { type: String, required: true }, // one game, applied to every section
+  slug: { type: String, required: true }, // of the species
+  form: { type: String, default: undefined }, // of ?form=; not from the route: its query is the next page's while this one fades out
+})
+
 const route = useRoute()
 const router = useRouter()
 const { t, te, locale } = useI18n()
-const prefs = usePrefsStore()
-const { version } = storeToRefs(prefs) // one game version, applied to every section
 
-// ?game= (an entry opened from a game-filtered Pokédex, a shared link) becomes the global game
-watch(() => route.query.game, (raw) => {
-  const game = Array.isArray(raw) ? raw[0] : raw
-  if (route.name === 'pokemon' && Object.hasOwn(GAMES, game)) version.value = game
-}, { immediate: true })
-
-// a game tab puts the game in the URL and makes it the global game
-function pickGame(game) {
-  version.value = game
-  router.replace({ query: { ...route.query, game } })
-}
+// The page reads the v1 data, which have only the five Gen 3 games: any other game shows the 404 and loads nothing.
+// (Emerald stands in only for the hidden computed values.)
+const gen3 = computed(() => GAMES[props.game] ?? GAMES.emerald)
 
 // --- loading ---
 // The entry on screen stays (dimmed, aria-busy) while the next one loads. Every load gets a number and only the
@@ -50,31 +46,34 @@ function pickGame(game) {
 const p = ref(null)
 const movedex = ref(null)
 const abilitydex = ref(null)
-const maxId = ref(0) // the last entry comes from the loaded index, not from a fixed dex size
+const index = ref([]) // all entries by number: from the slug to the number, and the neighbours
 const loading = ref(false)
 const failed = ref(false)
 const notFound = ref(false)
 let lastRequest = 0
 
-const requestedId = computed(() => Number(route.params.id))
+const entryPath = (mon) => speciesPath(props.game, mon.name)
+const isAt = (slug) => (mon) => entryPath(mon) === `/${props.game}/pokemon/${slug}`
+const position = computed(() => index.value.findIndex(isAt(props.slug)))
 
-async function load(id, { retry = false } = {}) {
+async function load(slug, { retry = false } = {}) {
   const request = ++lastRequest
   loading.value = true
   notFound.value = false
   if (!retry) failed.value = false // a retry keeps the error screen (its button busy) until the answer comes
   try {
-    const entry = Promise.all([loadPokemon(id), loadMoves(), loadAbilities()])
-    entry.catch(() => {}) // a number past the end has no file: the index below makes that a 404, not a load error
-    const max = maxDexId(await loadIndex())
+    const dictionaries = Promise.all([loadMoves(), loadAbilities()])
+    dictionaries.catch(() => {}) // awaited below, unless the index fails first or has no such name
+    const all = await loadIndex()
     if (request !== lastRequest) return
-    maxId.value = max
-    if (id < 1 || id > max) {
+    index.value = all
+    const row = all.find(isAt(slug))
+    if (!row) {
       notFound.value = true
       failed.value = false
       return
     }
-    const [detail, moves, abilities] = await entry
+    const [detail, [moves, abilities]] = await Promise.all([loadPokemon(row.id), dictionaries])
     if (request !== lastRequest) return
     movedex.value = moves
     abilitydex.value = abilities
@@ -87,14 +86,14 @@ async function load(id, { retry = false } = {}) {
   }
 }
 
-watch(() => route.params.id, (id) => id && load(Number(id)), { immediate: true })
-const retry = () => load(requestedId.value, { retry: true })
+watch(() => hasTools(props.game) && props.slug, (slug) => slug && load(slug), { immediate: true })
+const retry = () => load(props.slug, { retry: true })
 
-// "<Name> — KUBADEX" (the route has no titleKey); the number stands in while the entry loads
+// "<Name> · <game> — KUBADEX" (the route has no titleKey); the slug stands in until the index is loaded
 const pageTitle = computed(() => {
-  if (notFound.value) return t('errors.notFound')
+  if (notFound.value || !hasTools(props.game)) return t('errors.notFound')
   if (failed.value) return t('errors.loadFailed')
-  return p.value?.id === requestedId.value ? p.value.label : dexNo(requestedId.value)
+  return `${index.value[position.value]?.label ?? props.slug} · ${cartridge(props.game).name}`
 })
 watch(pageTitle, (title) => {
   if (route.name === 'pokemon') document.title = `${title} — KUBADEX` // not while leaving for another page
@@ -103,11 +102,11 @@ watch(pageTitle, (title) => {
 const num = computed(() => new Intl.NumberFormat(locale.value))
 const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }))
 
-// game sprite follows the chosen version (manual toggle still available)
+// game sprite follows the game of the page (manual toggle still available)
 const sprite = ref('gen3')
-watch([version, p], () => {
+watch([() => props.game, p], () => {
   if (!p.value) return
-  sprite.value = GAMES[version.value].vg === 'firered-leafgreen' && p.value.hasFrlgSprite ? 'frlg' : 'gen3'
+  sprite.value = gen3.value.vg === 'firered-leafgreen' && p.value.hasFrlgSprite ? 'frlg' : 'gen3'
 }, { immediate: true })
 
 const spriteOptions = computed(() => {
@@ -128,13 +127,13 @@ const bucketRows = computed(() =>
 )
 
 // --- flavor text (falls back to the closest version that has an entry) ---
-const flavorVersion = computed(() => (p.value?.flavor[version.value] ? version.value : Object.keys(p.value?.flavor ?? {})[0]))
+const flavorVersion = computed(() => (p.value?.flavor[props.game] ? props.game : Object.keys(p.value?.flavor ?? {})[0]))
 const flavorText = computed(() => p.value?.flavor[flavorVersion.value] ?? '')
 
 // --- encounters ---
-const encList = computed(() => p.value?.encounters[version.value] ?? [])
-const specialNotes = computed(() => (p.value ? specialFor(p.value.id, version.value) : []))
-const region = computed(() => GAMES[version.value].region)
+const encList = computed(() => p.value?.encounters[props.game] ?? [])
+const specialNotes = computed(() => (p.value ? specialFor(p.value.id, props.game) : []))
+const region = computed(() => gen3.value.region)
 const mapData = computed(() => (region.value === 'kanto' ? kantoMap : hoennMap))
 
 const mapSlugIndex = computed(() => {
@@ -158,7 +157,7 @@ const highlights = computed(() => {
     if (e.region !== region.value) continue
     const slug = mapSlugIndex.value.get(e.loc)
     if (!slug) continue
-    out[slug] ??= { color: GAMES[version.value].color, lines: [] }
+    out[slug] ??= { color: 'var(--game)', lines: [] }
     out[slug].lines.push(...e.methods.map((m) => ({ icon: METHOD_ICON_NAMES[m.method], text: fmtMethod(m) })))
   }
   return out
@@ -191,20 +190,20 @@ const hints = computed(() => {
   if (!p.value) return []
   const list = ancestors.value?.id === p.value.id ? ancestors.value.list : null
   if (needsAncestors.value && !list) return null
-  return obtainHints({ p: p.value, version: version.value, ancestors: list ?? [], specialFor })
+  return obtainHints({ p: p.value, version: props.game, ancestors: list ?? [], specialFor })
 })
 
-// --- previous / next: from the requested number, so a held arrow key keeps going while entries load ---
-const prevId = computed(() => (!notFound.value && requestedId.value > 1 ? requestedId.value - 1 : null))
-const nextId = computed(() => (!notFound.value && requestedId.value < maxId.value ? requestedId.value + 1 : null))
+// --- previous / next: from the requested entry, so a held arrow key keeps going while entries load ---
+const prev = computed(() => index.value[position.value - 1])
+const next = computed(() => (position.value === -1 ? undefined : index.value[position.value + 1]))
 
 // ← / → flip between entries — not with a modifier (browser shortcuts), nor while typing, nor when a control used the key
 function onArrows(e) {
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.defaultPrevented || e.isComposing) return
   const el = document.activeElement
   if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
-  const to = e.key === 'ArrowLeft' ? prevId.value : e.key === 'ArrowRight' ? nextId.value : null
-  if (to) router.push(`/pokemon/${to}`)
+  const to = e.key === 'ArrowLeft' ? prev.value : e.key === 'ArrowRight' ? next.value : null
+  if (to) router.push(entryPath(to))
 }
 onMounted(() => window.addEventListener('keydown', onArrows))
 onBeforeUnmount(() => window.removeEventListener('keydown', onArrows))
@@ -221,20 +220,20 @@ function playCry() {
 </script>
 
 <template>
-  <NotFoundView v-if="notFound" :hint="t('errors.pokemonNotFound', { n: dexNo(requestedId), max: dexNo(maxId) })" />
+  <NotFoundView v-if="notFound || !hasTools(game)" />
 
-  <div v-else class="space-y-5">
+  <div v-else :data-game="game" class="space-y-5">
     <!-- prev / next -->
     <nav v-if="p || failed" :aria-label="t('pokemon.siblings')" class="flex items-center justify-between">
       <RouterLink
-        v-if="prevId" :to="`/pokemon/${prevId}`" :aria-label="t('pokemon.prev', { n: dexNo(prevId) })"
+        v-if="prev" :to="entryPath(prev)" :aria-label="t('pokemon.prev', { n: dexNo(prev.id) })"
         class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-muted transition-colors duration-(--dur-1) hover:text-ink"
-      ><Icon name="arrow-left" /><span class="num">{{ dexNo(prevId) }}</span></RouterLink>
+      ><Icon name="arrow-left" /><span class="num">{{ dexNo(prev.id) }}</span></RouterLink>
       <span v-else></span>
       <RouterLink
-        v-if="nextId" :to="`/pokemon/${nextId}`" :aria-label="t('pokemon.next', { n: dexNo(nextId) })"
+        v-if="next" :to="entryPath(next)" :aria-label="t('pokemon.next', { n: dexNo(next.id) })"
         class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-muted transition-colors duration-(--dur-1) hover:text-ink"
-      ><span class="num">{{ dexNo(nextId) }}</span><Icon name="arrow-right" /></RouterLink>
+      ><span class="num">{{ dexNo(next.id) }}</span><Icon name="arrow-right" /></RouterLink>
     </nav>
 
     <EmptyState v-if="failed" :title="t('errors.loadFailed')" :hint="t('errors.loadFailedHint')">
@@ -306,11 +305,11 @@ function playCry() {
             <!-- game version: one switch for dex entry, sprite, encounters and moves -->
             <div class="mt-5">
               <p class="eyebrow mb-1.5">{{ t('pokemon.gameScope') }}</p>
-              <GameTabs :model-value="version" :active="versionsWithData" @update:model-value="pickGame" />
-              <p class="mt-3 max-w-xl border-l-2 pl-4 text-sm leading-relaxed text-muted" :style="{ borderColor: GAMES[flavorVersion]?.color }">
+              <GameTabs :game="game" :active="versionsWithData" />
+              <p :data-game="flavorVersion" class="mt-3 max-w-xl border-l-2 border-game pl-4 text-sm leading-relaxed text-muted">
                 {{ flavorText }}
-                <span v-if="flavorVersion && flavorVersion !== version" class="mt-1 block text-[11px] text-dim">
-                  {{ t('pokemon.flavorFallback', { game: GAMES[version].label, from: GAMES[flavorVersion]?.label }) }}
+                <span v-if="flavorVersion && flavorVersion !== game" class="mt-1 block text-[11px] text-dim">
+                  {{ t('pokemon.flavorFallback', { game: gen3.label, from: GAMES[flavorVersion]?.label }) }}
                 </span>
               </p>
             </div>
@@ -372,7 +371,7 @@ function playCry() {
       <section v-if="p.evolution && (p.evolution.evolvesTo.length || p.evolution.id !== p.id)" class="animate-fadeup rounded-2xl border border-line bg-surface-1 p-5" style="animation-delay: 160ms">
         <h2 class="eyebrow">{{ t('pokemon.sections.evolution') }}</h2>
         <div class="scrollbar-thin -mx-3.5 mt-0.5 -mb-2.5 overflow-x-auto p-3.5">
-          <EvolutionTree :node="p.evolution" :current-id="p.id" />
+          <EvolutionTree :node="p.evolution" :current-id="p.id" :game="game" />
         </div>
       </section>
 
@@ -381,32 +380,33 @@ function playCry() {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="eyebrow">{{ t('pokemon.sections.where') }}</h2>
           <span class="inline-flex items-center gap-2 font-display text-base uppercase tracking-[1px] text-ink">
-            <span aria-hidden="true" class="size-2" :style="{ background: GAMES[version].color }"></span>{{ GAMES[version].label }}
+            <span aria-hidden="true" class="size-2 bg-game"></span>{{ gen3.label }}
           </span>
         </div>
 
         <!-- nothing of its own here: how to get it instead (evolve, trade, or nothing known) -->
         <div v-if="!encList.length && !specialNotes.length" class="mt-5 space-y-3 rounded-xl border border-dashed border-line p-6 text-center sm:p-8">
-          <p class="text-sm text-ink">{{ t('pokemon.where.notWild', { game: GAMES[version].label }) }}</p>
+          <p class="text-sm text-ink">{{ t('pokemon.where.notWild', { game: gen3.label }) }}</p>
           <template v-for="h in hints ?? []" :key="h.kind">
             <i18n-t v-if="h.kind === 'evolve'" keypath="pokemon.where.evolve" tag="p" scope="global" class="text-sm text-muted text-pretty">
               <template #name>
                 <RouterLink
-                  :to="`/pokemon/${h.fromId}`"
+                  :to="entryPath(ancestors.list.find((a) => a.id === h.fromId))"
                   class="font-semibold text-ink underline decoration-line-strong underline-offset-2 transition-colors duration-(--dur-1) hover:decoration-dexglow"
                 >{{ h.fromLabel }}</RouterLink>
               </template>
-              <template #game>{{ GAMES[version].label }}</template>
+              <template #game>{{ gen3.label }}</template>
             </i18n-t>
             <div v-else-if="h.kind === 'trade'" class="space-y-2">
               <p class="text-sm text-muted text-pretty">{{ t('pokemon.where.trade') }}</p>
               <div class="flex flex-wrap justify-center gap-1.5">
-                <button
+                <RouterLink
                   v-for="v in h.versions" :key="v"
-                  type="button"
+                  :to="speciesPath(v, p.name)"
+                  replace
+                  :data-game="v"
                   class="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong px-3 font-display text-base tracking-[1px] text-muted transition-colors duration-(--dur-1) hover:text-ink active:translate-y-px"
-                  @click="pickGame(v)"
-                ><span aria-hidden="true" class="size-2" :style="{ background: GAMES[v].color }"></span>{{ GAMES[v].label }}</button>
+                ><span aria-hidden="true" class="size-2 bg-game"></span>{{ GAMES[v].label }}</RouterLink>
               </div>
             </div>
             <p v-else-if="h.kind === 'none'" class="mx-auto max-w-xl text-sm text-muted text-pretty">{{ t('pokemon.where.none') }}</p>
@@ -454,10 +454,10 @@ function playCry() {
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 class="eyebrow">{{ t('pokemon.sections.moves') }}</h2>
           <span class="inline-flex items-center gap-2 font-display text-base uppercase tracking-[1px] text-ink">
-            <span aria-hidden="true" class="size-2" :style="{ background: GAMES[version].color }"></span>{{ GAMES[version].label }}
+            <span aria-hidden="true" class="size-2 bg-game"></span>{{ gen3.label }}
           </span>
         </div>
-        <MovesTable :moves="p.moves" :movedex="movedex" :version-group="GAMES[version].vg" />
+        <MovesTable :moves="p.moves" :movedex="movedex" :version-group="gen3.vg" />
       </section>
 
       <!-- TRAINING / BREEDING -->

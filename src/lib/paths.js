@@ -1,5 +1,5 @@
 // Addresses of the site. A link is always a path string: a link by route name would not check the game.
-import { cartridge } from './cartridges'
+import { cartridge, hasTools } from './cartridges'
 
 /**
  * The page of a Pokémon in a game, for a row of the v2 index: the slug of its species, and `?form=` for every form but the
@@ -17,6 +17,13 @@ export function speciesPath(game, v1Name) {
 
 // The games with a map have one region each.
 const regionOf = (game) => cartridge(game).regions?.[0]
+
+const GAME_OF_REGION = new Map([['hoenn', 'emerald'], ['kanto', 'firered']])
+
+/** The game whose map shows this region: the `last` one if it does, else Emerald or FireRed; undefined for other regions. */
+export function gameOfRegion(region, last = null) {
+  return hasTools(last) && regionOf(last) === region ? last : GAME_OF_REGION.get(region)
+}
 
 /**
  * The location of the same screen in another game, with the same query. A page without a game (home, settings, 404) gives

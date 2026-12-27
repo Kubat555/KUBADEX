@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { spriteUrl } from '../lib/api'
+import { speciesPath } from '../lib/paths'
 import { dexNo, statTotal } from '../lib/utils'
 import TypeBadge from './TypeBadge.vue'
 import Icon from './ui/Icon.vue'
@@ -9,8 +10,8 @@ import SpriteImg from './ui/SpriteImg.vue'
 
 const props = defineProps({
   pokemon: { type: Object, required: true },
-  /** game the list is filtered by — the entry opens in that game */
-  game: { type: String, default: null },
+  /** game of the list — the entry opens in it */
+  game: { type: String, required: true },
 })
 
 const { t } = useI18n()
@@ -25,7 +26,7 @@ const cardStyle = computed(() => ({
 
 <template>
   <RouterLink
-    :to="{ name: 'pokemon', params: { id: pokemon.id }, query: game ? { game } : {} }"
+    :to="speciesPath(game, pokemon.name)"
     class="group relative block overflow-hidden rounded-xl border border-line bg-surface-1 p-3 transition-[translate,border-color,box-shadow] duration-(--dur-2) ease-out hover:-translate-y-1 hover:border-(--t) hover:shadow-lg hover:shadow-black/40"
     :style="cardStyle"
   >
