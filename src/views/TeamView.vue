@@ -78,6 +78,29 @@ async function openTab(i) {
   picker.value?.[0]?.focus()
 }
 
+// ---- where the focus goes ----
+// What had it is gone after a pick or a removal. What can take it in each slot: the field or, on a phone, the tab of an empty
+// one, the cross of a member.
+const slotParts = []
+const isTouch = useMedia('(pointer: coarse)')
+async function focusSlot(i) {
+  await nextTick()
+  slotParts[i]?.focus({ list: false })
+}
+function pick(i, id) {
+  team.setSlot(i, id)
+  const next = team.slots.map((_, k) => (i + 1 + k) % team.slots.length).find(isFree)
+  focusSlot(next ?? i)
+}
+function remove(i) {
+  team.remove(i)
+  if (isPhone.value || !isTouch.value) focusSlot(i) // else the field would open the keyboard of a tablet
+}
+function clear() {
+  team.clear()
+  if (isPhone.value || !isTouch.value) focusSlot(0)
+}
+
 // ---- what the types say ----
 const shared = computed(() => TYPES
   .map((type) => ({ type, weak: members.value.filter(({ takes }) => takes[type] > 1) }))
@@ -158,7 +181,7 @@ const tileText = ({ member, ok }, game) => {
     >
       <span class="block max-w-42 sm:max-w-none">{{ t('team.lead') }}</span>
       <template v-if="team.slots.some(Boolean)" #side>
-        <Btn @click="team.clear()"><Icon name="close" />{{ t('team.clear') }}</Btn>
+        <Btn @click="clear"><Icon name="close" />{{ t('team.clear') }}</Btn>
       </template>
     </Band>
 
@@ -189,10 +212,11 @@ const tileText = ({ member, ok }, game) => {
                   <img :src="artUrl(member.row.slug)" alt="" width="475" height="475" class="-mx-2.25 h-0 w-[calc(100%+1.125rem)] max-w-none flex-1 object-contain sm:-mx-4 sm:w-[calc(100%+2rem)]" />
                 </RouterLink>
                 <button
+                  :ref="(el) => { slotParts[i] = el }"
                   type="button"
                   :aria-label="t('team.remove', { name: nameOf(member.row) })"
                   class="press absolute top-0 right-0 grid size-11 cursor-pointer place-items-center rounded-lg text-white sm:top-1.5 sm:right-1.5 sm:bg-black/24"
-                  @click="team.remove(i)"
+                  @click="remove(i)"
                 >
                   <Icon name="close" />
                 </button>
@@ -209,7 +233,7 @@ const tileText = ({ member, ok }, game) => {
 
               <!-- an empty slot: the field is in it, on a phone under its line -->
               <button
-                v-else-if="isPhone" type="button"
+                v-else-if="isPhone" :ref="(el) => { slotParts[i] = el }" type="button"
                 :aria-label="t('team.addLabel', { n: i + 1 })"
                 :aria-expanded="i === openSlot"
                 :aria-controls="panelId"
@@ -223,9 +247,10 @@ const tileText = ({ member, ok }, game) => {
                 <span aria-hidden="true" class="flex flex-1 items-center justify-center font-display text-[min(17.875rem,156cqi)] leading-[0.72]">{{ i + 1 }}</span>
                 <p aria-hidden="true" class="text-[min(1.0625rem,13cqi)] leading-tight font-bold whitespace-nowrap">{{ t('compare.add') }}</p>
                 <PokemonPicker
+                  :ref="(el) => { slotParts[i] = el }"
                   :game="game" :exclude="filled"
                   :placeholder="t(isFull ? 'team.placeholder' : 'common.search')" :label="t('team.addLabel', { n: i + 1 })"
-                  @pick="team.setSlot(i, $event)"
+                  @pick="pick(i, $event)"
                 />
               </div>
 
@@ -241,7 +266,7 @@ const tileText = ({ member, ok }, game) => {
                   :game="game" :exclude="filled"
                   :placeholder="t('team.placeholder')" :label="t('team.addLabel', { n: openSlot + 1 })"
                   class="[&_input]:h-14 [&_input]:text-xl"
-                  @pick="team.setSlot(openSlot, $event)"
+                  @pick="pick(openSlot, $event)"
                 />
               </div>
             </template>

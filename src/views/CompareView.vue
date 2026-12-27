@@ -92,11 +92,25 @@ async function load() {
 }
 watch([asked, () => props.game], load, { immediate: true })
 
-const setIds = (list) => router.replace({ query: list.length ? { p: list.join(',') } : {} })
+const setIds = (list) => {
+  isMoved = true
+  router.replace({ query: list.length ? { p: list.join(',') } : {} })
+}
 const add = (id) => !ids.value.includes(id) && setIds([...ids.value, id])
 const remove = (id) => setIds(ids.value.filter((x) => x !== id))
 
 const picker = ref(null)
+
+// The third pick takes the field away, a removal the button that was pressed: once the cards show it, the focus goes to the
+// place that is empty now, without one to the button of the last Pokémon.
+const grid = ref(null)
+let isMoved = false // by the visitor, not by Back or a link
+watch(mons, () => {
+  if (isMoved && document.activeElement === document.body) {
+    (grid.value?.querySelector(':scope > button') ?? [...grid.value?.querySelectorAll('.remove') ?? []].at(-1))?.focus()
+  }
+  isMoved = false
+}, { flush: 'post' })
 
 // Always three places: a Pokémon, a plate while the one that the URL names is loading, or an empty one that leads to the field.
 const places = computed(() => {
@@ -176,7 +190,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
         <template #actions><Btn primary :disabled="loading" :aria-busy="loading" @click="load">{{ t('common.retry') }}</Btn></template>
       </EmptyState>
 
-      <div v-else class="grid grid-cols-3 gap-2 sm:gap-3.5" :aria-busy="places.some(({ isLoading }) => isLoading)">
+      <div v-else ref="grid" class="grid grid-cols-3 gap-2 sm:gap-3.5" :aria-busy="places.some(({ isLoading }) => isLoading)">
         <template v-for="({ mon, isLoading }, i) in places" :key="mon?.row.species ?? `place ${i}`">
           <article v-if="mon" class="@container relative flex min-w-0 flex-col overflow-hidden rounded-[10px] bg-panel">
             <RouterLink
