@@ -270,7 +270,7 @@ const typeColor = (type) => `var(--color-type-${type})`
           <TrainerSprite :name="champion.sprite" :scale="championScale" class="figure" />
         </div>
         <template v-if="isPhone">
-          <p class="bring is-large self-start"><template v-if="champion.bring.length">{{ t('bosses.bring') }} <span class="chips"><TypeBadge v-for="type in champion.bring" :key="type" :type :size="champion.bring.length > 3 ? 'sm' : 'md'" /></span></template></p>
+          <p class="bring is-large self-start"><template v-if="champion.bring.length">{{ t('bosses.bring') }} <span class="chips" :class="{ 'is-many': champion.bring.length > 3 }"><TypeBadge v-for="type in champion.bring" :key="type" :type :size="champion.bring.length > 3 ? 'sm' : 'md'" /></span></template></p>
           <p v-if="champion.note" class="pb-1 text-[0.9375rem] leading-[1.45] font-medium">{{ champion.note }}</p>
         </template>
         <div class="grid gap-2 sm:gap-2.5" :style="{ gridTemplateColumns: `repeat(${championTiles.columns}, minmax(0, 1fr))` }">
@@ -333,6 +333,15 @@ const typeColor = (type) => `var(--color-type-${type})`
   .hero h3 { --max: 7.125rem; position: relative; z-index: 1; line-height: 0.8; }
   .hero .facts { position: relative; z-index: 1; font-size: min(1rem, 5cqi); line-height: 1.45; }
   .hero .figure { position: absolute; right: 0; bottom: 0; }
+}
+/* Small phones: no type stands alone in a second line. Four of them move closer, then stand two and two. */
+@media (width < 23rem) {
+  .is-many { gap: 0.1875rem; }
+  .is-many > * { padding-inline: 0.3125rem; }
+}
+@media (width < 22rem) {
+  .strip .chips > *, .is-many > * { padding-inline: 0.4375rem; }
+  .is-many { display: grid; grid-template-columns: repeat(2, auto); }
 }
 
 @media (width >= 40rem) {
