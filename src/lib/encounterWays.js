@@ -1,5 +1,5 @@
 // How a way to meet a Pokémon is shown at a place of the map: with an icon and a word.
-import { locationsOf } from './encounters'
+import { REPEATABLE_METHODS, locationsOf } from './encounters'
 
 const ICONS = {
   walk: 'grass',
@@ -29,3 +29,9 @@ export function wayAt(method, place) {
   if (method === 'walk' && isCave(place)) return { icon: 'cave', key: 'methods.cave' }
   return { icon: ICONS[method], key: `methods.${method === 'walk' ? 'grass' : method}` }
 }
+
+/**
+ * Does the chance of this way tell anything? What comes once per save file, a gift for example, is there for certain: "100%"
+ * would only look like a chance. The roaming ones come once too, but are not always on the route.
+ */
+export const hasChance = (method) => REPEATABLE_METHODS.includes(method) || method.startsWith('roaming')

@@ -300,7 +300,24 @@
       "female": "Female",
       "genderless": "Genderless",
       "eggGroups": "Egg groups",
-      "hatchSteps": "Hatch steps"
+      "hatchSteps": "Hatch steps",
+      "eggGroup": {
+        "monster": "Monster",
+        "water1": "Water\u00a01",
+        "bug": "Bug",
+        "flying": "Flying",
+        "ground": "Field",
+        "fairy": "Fairy",
+        "plant": "Grass",
+        "humanshape": "Human-Like",
+        "water3": "Water\u00a03",
+        "mineral": "Mineral",
+        "indeterminate": "Amorphous",
+        "water2": "Water\u00a02",
+        "ditto": "Ditto",
+        "dragon": "Dragon",
+        "no-eggs": "No Eggs Discovered"
+      }
     },
     "time": {
       "title": "{name} through time",

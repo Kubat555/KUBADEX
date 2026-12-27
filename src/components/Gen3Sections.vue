@@ -1,17 +1,18 @@
 <script setup>
 // The part of a Pokémon page that only the five Gen 3 games have so far: where to find it, moves, training and catching.
 // Several roots: they are sections of the page, which spaces them and has the colours of the game.
-import { ref, shallowRef, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, nextTick, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { loadPokemon, loadRows } from '../lib/api'
 import { cartridge } from '../lib/cartridges'
 import { placesOf } from '../lib/encounters'
+import { hasChance, wayAt } from '../lib/encounterWays'
 import { eraRows } from '../lib/gameDex'
 import { pokemonPath, speciesPath } from '../lib/paths'
-import { obtainHints, ancestorIds } from '../lib/obtain'
+import { ancestorIds, isObtainable, obtainHints } from '../lib/obtain'
 import { lineEm, wordEm } from '../lib/titleSize'
-import { GAMES, GAME_ORDER, METHOD_ICON_NAMES } from '../data/games'
+import { GAMES, GAME_ORDER } from '../data/games'
 import { specialFor } from '../data/specialEncounters'
 import kantoMap from '../data/maps/kanto.json'
 import hoennMap from '../data/maps/hoenn.json'
@@ -30,7 +31,7 @@ const props = defineProps({
   game: { type: String, required: true },
 })
 
-const { t, te, locale } = useI18n()
+const { t, locale } = useI18n()
 
 const num = computed(() => new Intl.NumberFormat(locale.value))
 const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }))
@@ -52,14 +53,19 @@ const tileColor = (row) => ({ '--tile': row ? `var(--color-type-${row.types[0]})
 const specialNotes = computed(() => specialFor(props.entry.id, props.game))
 const region = computed(() => version.value.region)
 const mapData = computed(() => (region.value === 'kanto' ? kantoMap : hoennMap))
-const gamesWithData = computed(() => {
-  const { encounters, id } = props.entry
-  return GAME_ORDER.filter((v) => encounters[v]?.length || specialFor(id, v).length)
+
+const encList = computed(() => {
+  const { places } = mapData.value
+  return placesOf(props.locations, props.entry.id, places).map((found) => {
+    const place = places.find(({ slug }) => slug === found.slug) ?? found
+    const methods = found.methods.map((way) => {
+      const { icon, key } = wayAt(way.method, place)
+      return { ...way, icon, label: t(key) }
+    })
+    return { ...found, methods }
+  })
 })
 
-const encList = computed(() => placesOf(props.locations, props.entry.id, mapData.value.places))
-
-const methodLabel = (m) => (te(`methods.${m}`) ? t(`methods.${m}`) : m)
 const levelsOf = ({ min, max }) => t('pokemon.where.level', { lv: min === max ? min : `${min}–${max}` })
 const isTrade = (method) => method === 'npc-trade' // neither its levels nor its chance would tell anything
 const fmtChance = (chance) => percent.value.format(chance / 100)
@@ -67,8 +73,9 @@ const bestArea = ({ area }) => area || t('pokemon.where.mainArea')
 
 /** The lines of a place in the map. Its levels are those of all areas, so the chance of the best one is a line of its own. */
 function linesOf(way) {
-  if (isTrade(way.method)) return [methodLabel(way.method)]
-  const line = `${methodLabel(way.method)}, ${levelsOf(way)}`
+  if (isTrade(way.method)) return [way.label]
+  const line = `${way.label}, ${levelsOf(way)}`
+  if (!hasChance(way.method)) return [line]
   if (way.many) return [line, t('map.upToArea', { chance: way.chance, area: bestArea(way) })]
   return [`${line}, ${fmtChance(way.chance)}`]
 }
@@ -94,6 +101,8 @@ const listSize = computed(() => {
 const columnEl = ref(null)
 const listEl = ref(null)
 const spriteBox = ref(null) // null: no room for a tile, the cards share the whole height
+const listScrolls = ref(false)
+const isListCut = ref(false) // there is more below the lower edge
 const TILE_REST = 5.375 // rem: the title of the tile, the space around it and the gap to the list
 
 /** The height that a card needs. A list without a tile stretches it, so what counts is what is in it. */
@@ -108,6 +117,13 @@ function fitTile() {
   const rest = TILE_REST * parseFloat(getComputedStyle(document.documentElement).fontSize)
   const { clientWidth, clientHeight } = columnEl.value
   spriteBox.value = [256, 192, 128].find((box) => box <= clientWidth && box + rest <= clientHeight - list) ?? null
+  nextTick(readScroll)
+}
+function readScroll() {
+  if (!listEl.value) return
+  const { scrollHeight, scrollTop, clientHeight } = listEl.value
+  listScrolls.value = scrollHeight > clientHeight + 1
+  isListCut.value = scrollHeight - scrollTop - clientHeight > 1
 }
 // Neither the column nor what is in the cards changes with the tile, so the answer cannot ask the question again.
 const observer = new ResizeObserver(() => { if (columnEl.value) fitTile() })
@@ -121,10 +137,15 @@ onBeforeUnmount(() => observer.disconnect())
 
 // --- how to get it when it is not wild in this game ---
 const isWild = computed(() => encList.value.length > 0)
-// Pre-evolutions (nearest first) are fetched only when the entry has no encounter and no note of its own here.
+// Pre-evolutions (nearest first) are fetched only when the entry has no encounter and no note of its own in one of the games:
+// in this one the hint needs them, in another one its cover.
 const ancestors = ref(null) // { id, list }: `id` is the entry they belong to, `list` is null if they did not load
 const needsAncestors = computed(() => !isWild.value && !specialNotes.value.length)
-watch([() => props.entry, needsAncestors], async ([entry, need]) => {
+const coversNeedAncestors = computed(() => {
+  const { encounters, id } = props.entry
+  return GAME_ORDER.some((v) => !encounters[v]?.length && !specialFor(id, v).length)
+})
+watch([() => props.entry, () => needsAncestors.value || coversNeedAncestors.value], async ([entry, need]) => {
   if (!need || (ancestors.value?.id === entry.id && ancestors.value.list)) return
   try {
     const list = await Promise.all(ancestorIds(entry.evolution, entry.id).map(loadPokemon))
@@ -142,6 +163,14 @@ const hint = computed(() => {
   const list = needsAncestors.value ? ancestors.value.list : []
   if (!list) return { kind: 'unknown' }
   return obtainHints({ p: props.entry, version: props.game, ancestors: list, specialFor })[0]
+})
+
+// The covers of the games where it cannot be had without a trade are dimmed, by the rule of the team page. null, no cover is
+// dimmed: the pre-evolutions are not here yet or did not load.
+const obtainableIn = computed(() => {
+  const list = ancestors.value?.id === props.entry.id ? ancestors.value.list : null
+  if (coversNeedAncestors.value && !list) return null
+  return GAME_ORDER.filter((v) => isObtainable({ p: props.entry, version: v, ancestors: list ?? [], specialFor }))
 })
 
 // v1 writes the names of two items by their slugs
@@ -174,6 +203,8 @@ const notWildTile = computed(() => {
 const evYield = computed(() => (
   Object.entries(props.entry.training.evYield).map(([stat, n]) => `${n} ${t(`stats.${stat}`)}`).join(', ') || '–'
 ))
+// v1 has the words of the source, "Humanshape" or "No Eggs"
+const eggGroup = (word) => t(`pokemon.training.eggGroup.${word.toLowerCase().replace(' ', '-')}`)
 const facts = computed(() => {
   const { training, baseExp } = props.entry
   return [
@@ -182,7 +213,7 @@ const facts = computed(() => {
     { label: 'evYield', value: evYield.value },
     { label: 'happiness', value: training.baseHappiness },
     { label: 'growth', value: training.growthRate },
-    { label: 'eggGroups', value: training.eggGroups.join(', ') || '–' },
+    { label: 'eggGroups', value: training.eggGroups.map(eggGroup).join(', ') || '–' },
     { label: 'hatchSteps', value: `~${num.value.format(training.hatchSteps)}` },
   ].map((fact) => ({ ...fact, value: String(fact.value) }))
 })
@@ -205,13 +236,13 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
   <section :class="SECTION">
     <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <h2 :class="TITLE">{{ t('pokemon.sections.where') }}</h2>
-      <GameCovers :game="game" :active="gamesWithData" />
+      <GameCovers :game="game" :active="obtainableIn" />
     </div>
 
     <!-- nothing of its own here: how to get it instead (a note, evolve, trade, or nothing known) -->
     <div
       v-if="!isWild"
-      class="grid gap-2.5 lg:gap-3.5" :class="hint?.versions?.length > 2 ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'lg:grid-cols-2'"
+      class="not-wild" :class="{ 'many-games': hint?.versions?.length > 2 }"
     >
       <div class="flex min-h-30 flex-col justify-center gap-2.5 rounded-[10px] on-panel px-4 py-5 lg:min-h-38 lg:px-6.5">
         <p class="font-display text-[2.125rem] lg:text-[2.5rem]">{{ t('pokemon.where.title') }}</p>
@@ -258,7 +289,7 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
 
         <!-- beside the map it is as high as the map, whatever is in it -->
         <div class="relative min-w-0">
-          <div ref="columnEl" class="flex flex-col gap-2.5 lg:gap-3.5" :class="hasMap ? 'xl:absolute xl:inset-0' : 'lg:flex-row lg:*:flex-1'">
+          <div ref="columnEl" class="flex flex-col gap-2.5 lg:gap-3.5" :class="[hasMap ? 'xl:absolute xl:inset-0' : 'lg:flex-row lg:*:flex-1', { cut: isListCut }]">
             <div
               v-if="!hasMap || spriteBox"
               class="flex items-center gap-x-5 rounded-[10px] on-tile px-4 py-3 lg:px-6.5"
@@ -273,7 +304,11 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
 
             <!-- without the tile above it the list says how much there is; below the map only one that may scroll -->
             <p v-if="hasMap && !spriteBox" class="text-base leading-tight font-semibold" :class="encList.length > 2 ? '' : 'max-xl:hidden'">{{ placeCount }}</p>
-            <ul ref="listEl" class="places scrollbar-thin" :class="[hasMap ? 'beside-map' : '', { sparse: listSize.isSparse, grows: !spriteBox }]" :style="{ '--per-line': listSize.perLine }">
+            <!-- nothing in it takes the focus: a long one is a stop of its own, so that the arrow keys can scroll it -->
+            <ul
+              ref="listEl" class="places scrollbar-thin" :class="[hasMap ? 'beside-map' : '', { sparse: listSize.isSparse, grows: !spriteBox }]"
+              :style="{ '--per-line': listSize.perLine }" :tabindex="listScrolls ? 0 : null" :aria-label="placeCount" @scroll.passive="readScroll"
+            >
               <li v-for="s in specialNotes" :key="s.note" class="place">
                 <p class="name font-display">{{ t('pokemon.where.special') }}</p>
                 <p class="mt-1.5 text-base leading-normal text-pretty">{{ s.note }}</p>
@@ -286,12 +321,12 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
                 <ul class="ways">
                   <li v-for="m in e.methods" :key="m.method" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <span class="flex min-w-0 flex-[1_1_8rem] items-center gap-2 leading-snug">
-                      <Icon v-if="METHOD_ICON_NAMES[m.method]" :name="METHOD_ICON_NAMES[m.method]" :size="18" />
+                      <Icon :name="m.icon" :size="18" />
                       <span class="min-w-0">
-                        {{ methodLabel(m.method) }}<template v-if="!isTrade(m.method)">, <span class="whitespace-nowrap">{{ levelsOf(m) }}</span></template>
+                        {{ m.label }}<template v-if="!isTrade(m.method)">, <span class="whitespace-nowrap">{{ levelsOf(m) }}</span></template>
                       </span>
                     </span>
-                    <template v-if="!isTrade(m.method)">
+                    <template v-if="hasChance(m.method)">
                       <span class="ml-auto flex items-baseline gap-1.5 whitespace-nowrap">
                         <span v-if="m.many" class="text-sm text-soft">{{ t('pokemon.where.upTo') }}</span>
                         <span class="chance font-display">{{ fmtChance(m.chance) }}</span>
@@ -355,11 +390,24 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
 </template>
 
 <style scoped>
+.not-wild { display: grid; gap: 10px; }
 .games { grid-template-columns: minmax(0, 1fr); }
+/* four games beside the text leave a cover less than its width */
+.games a { min-width: 0; }
+.games a > :first-child { max-width: 100%; }
 
 /* The places. A long list scrolls in its own box; its last line is filled, whatever is left for it. */
 .places { --n: 1; display: flex; flex-wrap: wrap; gap: 10px; }
 .beside-map { max-height: 32.5rem; overflow-y: auto; }
+/* there is more below: the lower edge of the list, which is that of its column, fades into the page */
+.cut::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(transparent, var(--ground));
+  content: '';
+  pointer-events: none;
+}
 .place {
   display: flex;
   min-width: 0;
@@ -404,10 +452,18 @@ const SECTION = 'flex flex-col gap-4 lg:gap-5.5'
   .sparse .chance { font-size: 4rem; }
   .sparse .bar { height: 12px; }
 }
+@media (width >= 48rem) {
+  .not-wild { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .many-games { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
 @media (width >= 64rem) {
+  .not-wild { gap: 14px; }
   .places { --n: var(--per-line); }
   .fact { padding: 18px 20px; }
   .fact dd { --max: 2.75rem; }
+}
+@media (width < 80rem) {
+  .cut { position: relative; } /* beside the map it is absolute */
 }
 @media (width >= 80rem) {
   .beside-map { display: grid; min-height: 0; max-height: none; flex: 0 1 auto; align-content: stretch; }

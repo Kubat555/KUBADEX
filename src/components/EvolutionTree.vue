@@ -98,8 +98,7 @@ function numberOf({ species }) {
   <ul class="tree" :class="isFan ? 'fan' : 'line'" :style="{ '--ways': grid.cols - 1, '--leaves': grid.rows }">
     <li v-for="{ node: stage, col, span, how, place } in cells" :key="stage.row.slug" class="contents">
       <p v-if="how.length && !isFan" class="way" :style="place">
-        <Icon name="arrow-right" :size="24" class="max-sm:rotate-90" />
-        {{ sentence(how) }}
+        <span><Icon name="arrow-right" :size="24" class="arrow" /> {{ sentence(how) }}</span>
       </p>
       <div class="stage" :class="{ first: col === 1, tall: span > 1 }" :style="place">
         <RouterLink
@@ -139,7 +138,6 @@ function numberOf({ species }) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   padding: 4px 0;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -148,6 +146,8 @@ function numberOf({ species }) {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+/* on a phone in the first line of the text, however many it has; else above them */
+.arrow { margin: -6px 2px -2px 0; rotate: 90deg; vertical-align: middle; }
 
 /* One Pokémon and three to eight ways on. */
 .fan {
@@ -189,10 +189,10 @@ function numberOf({ species }) {
 }
 
 @media (width >= 40rem) {
-  @container stage (width >= 18.5rem) {
+  @container stage (width >= 18rem) {
     .line .card, .first .card { --art: 6.875rem; --max: 2.5rem; padding: 18px 20px; }
   }
-  @container stage (width >= 22rem) {
+  @container stage (width >= 21.5rem) {
     .line .card, .first .card { --art: 8.125rem; padding: 18px 14px 18px 24px; } /* long names reach the edge */
   }
   @container stage (width >= 27rem) {
@@ -200,7 +200,7 @@ function numberOf({ species }) {
   }
 
   .line {
-    --way: calc(3.5rem + 4rem / var(--ways));
+    --way: calc(3rem + 6rem / var(--ways));
     gap: 14px 0;
     grid-template-columns: repeat(var(--ways), minmax(0, 1fr) var(--way)) minmax(0, 1fr);
   }
@@ -211,9 +211,9 @@ function numberOf({ species }) {
   .way {
     grid-column: var(--way-at);
     grid-row: var(--leaf) / span var(--span);
-    flex-direction: column;
-    padding: 0 4px;
+    padding: 0 6px;
   }
+  .arrow { display: block; margin: 0 auto 6px; rotate: none; }
   .fan { gap: 14px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .fan .stage { grid-column: span var(--tile-span); }
   .fan .first { grid-column: 1 / -1; }
@@ -241,6 +241,7 @@ function numberOf({ species }) {
   .fan .card { --art: 6.875rem; }
 }
 @media (width >= 80rem) {
-  .line { --way: 7rem; }
+  .line { --way: calc(6rem + 4rem / var(--ways)); }
+  .way { padding: 0 10px; }
 }
 </style>
