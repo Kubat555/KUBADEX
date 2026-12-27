@@ -218,9 +218,9 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
             </button>
 
             <div class="facts flex flex-col">
-              <p class="text-[min(0.84375rem,15cqi)] leading-[1.3] font-semibold @min-[17rem]:hidden">{{ mon.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
+              <p class="types-text leading-[1.3] font-semibold">{{ mon.row.types.map((type) => t(`types.${type}`)).join(', ') }}</p>
               <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-3.5">
-                <div class="flex gap-2 @max-[17rem]:hidden">
+                <div class="types-tiles gap-2">
                   <TypeBadge v-for="type in mon.row.types" :key="type" :type="type" class="@max-[25rem]:px-2.75 @max-[25rem]:py-1.75 @max-[25rem]:text-sm" />
                 </div>
                 <p class="flex flex-col gap-1.25 @min-[10.5rem]:flex-row @min-[10.5rem]:items-baseline @min-[10.5rem]:gap-2.5">
@@ -331,7 +331,7 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
 <style>
 /* The place of the picture in the band, counted from the edges of the `wrap`. */
 .art-compare {
-  @media (width < 22.4rem) { display: none; }
+  @media (width < 23.4rem) { display: none; }
   @media (1281px <= width < 80rem) { display: none; }
   @media (1441px <= width < 90rem) { display: none; }
   @media (40rem <= width < 639px) { display: none; }
@@ -350,6 +350,16 @@ const spriteSet = computed(() => cartridge(props.game).spriteSet)
   position: absolute; inset: 0; display: flex; align-items: center; padding-left: 0.5625rem; font-size: 0.875rem; line-height: 1; white-space: nowrap;
   @media (width < 40rem) { display: none; }
   & + * { position: relative; overflow: hidden; }
+}
+/* The types are tiles where two wide ones and the total fit into one line in every card, else a text: the three cards keep in step. */
+.types-text {
+  font-size: min(0.84375rem, 15cqi);
+  @container (width >= 17rem) { font-size: 1.125rem; }
+  @media (width >= 80rem) { display: none; }
+}
+.types-tiles {
+  display: none;
+  @media (width >= 80rem) { display: flex; }
 }
 /* the card of a Pokémon: narrow on a phone, wide from 17rem */
 .figure {
